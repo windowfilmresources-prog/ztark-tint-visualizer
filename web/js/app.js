@@ -109,7 +109,7 @@
   function updateDealerLink() {
     const base = BRAND.dealerUrl || "#";
     const v = S.sv && S.sv.vehicle;
-    if (!document.getElementById("dealerBtn")) return;
+    if (!document.getElementById("dealerBtn")) return; // (card removed; kept for a brand that brings it back)
     document.getElementById("dealerBtn").href =
       v ? base + (base.includes("?") ? "&" : "?") + "vehicle=" + encodeURIComponent(v) : base;
   }
@@ -1030,10 +1030,11 @@
   function setupSavings() {
     if (!BRAND.savings || !window.SAVINGS || !$("savingsCard")) return;
     $("savingsCard").hidden = false;
-    S.sv = { on: false, mode: "gas", body: stagedBodyStyle(), miles: 13500, price: null }; // price null = mode default
+    // always on: the headline shows at once, the inputs sit behind "Adjust"
+    S.sv = { on: true, mode: "gas", body: stagedBodyStyle(), miles: 13500, price: null }; // price null = mode default
     const bodySeg = $("svBody2");
     bodySeg.innerHTML = Object.entries(window.SAVINGS.BODY).map(([id, b]) =>
-      `<button data-b="${id}" class="${id === S.sv.body ? "on" : ""}">${b.label}</button>`).join("");
+      `<button type="button" data-b="${id}" class="${id === S.sv.body ? "on" : ""}">${b.label}</button>`).join("");
     bodySeg.querySelectorAll("button").forEach((b) =>
       b.addEventListener("click", () => {
         S.sv.body = b.dataset.b;
@@ -1041,17 +1042,7 @@
         bodySeg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
         renderSavings();
       }));
-    $("svVehicle").addEventListener("input", () => {
-      S.sv.vehicle = $("svVehicle").value.trim();
-      updateDealerLink();
-    });
-    $("svToggle").addEventListener("click", () => {
-      S.sv.on = !S.sv.on;
-      if (S.sv.on) track("viz_savings", "vehicles", S.usState);
-      $("svToggle").setAttribute("aria-checked", String(S.sv.on));
-      $("svBody").hidden = !S.sv.on;
-      renderSavings();
-    });
+    $("svAdjust").addEventListener("toggle", () => { if ($("svAdjust").open) track("viz_savings", "vehicles", S.usState); });
     $("svMode").querySelectorAll("button").forEach((b) =>
       b.addEventListener("click", () => {
         S.sv.mode = b.dataset.m;
@@ -1065,8 +1056,18 @@
       }));
     $("svMiles").addEventListener("input", () => { S.sv.miles = +$("svMiles").value || 13500; renderSavings(); });
     $("svPrice").addEventListener("input", () => { S.sv.price = +$("svPrice").value || null; renderSavings(); });
+    // climate: the same state as the legal card (either picker sets both)
+    const states = Object.entries(window.TINT_LAWS.states).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    $("svState").innerHTML = `<option value="">U.S. average</option>` +
+      states.map(([code, st]) => `<option value="${code}">${st.name}</option>`).join("");
+    $("svState").addEventListener("change", () => {
+      S.usState = $("svState").value;
+      if ($("lawSelect")) $("lawSelect").value = S.usState;
+      renderLaw(); renderSavings();
+    });
   }
 
+  function svMoney(x) { return x < 1 ? "under $1" : "$" + (x >= 10 ? Math.round(x) : x.toFixed(x >= 1 ? 0 : 2)); }
   function renderSavings() {
     if (!BRAND.savings || !window.SAVINGS || !S.sv || !S.sv.on) return;
     if (S.space !== "vehicles") return;
@@ -1079,13 +1080,38 @@
         $("svBody2").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.b === auto));
       }
     }
+    if ($("svState") && $("svState").value !== (S.usState || "")) $("svState").value = S.usState || "";
     const r = window.SAVINGS.compute({
       tser: sh.tser, mode: S.sv.mode, body: S.sv.body, miles: S.sv.miles,
       price: S.sv.price, usState: S.usState || null,
     });
-    $("svResults").innerHTML = r.tiles.map(([v, l]) =>
-      `<div class="spec"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join("");
-    $("svNote").innerHTML = r.note;
+    const qty = r.ev ? Math.round(r.qty) + " kWh" : r.qty.toFixed(1) + " gal";
+    $("svHero").innerHTML = `
+      <div class="sv-heat">
+        <div class="sv-num">${r.solarCut}<small>%</small></div>
+        <div class="sv-cap">less sun heat through the tinted glass<span>compared with factory glass</span></div>
+      </div>
+      <div class="sv-stats">
+        <div class="sv-stat"><b>${svMoney(r.money)}</b><span>a year in ${r.ev ? "charging" : "fuel"}</span></div>
+        <div class="sv-stat"><b>${qty}</b><span>${r.ev ? "less battery a year" : "less fuel a year"}</span></div>
+      </div>`;
+    const st = S.usState && window.TINT_LAWS.states[S.usState];
+    const mode = { gas: "Gas", hybrid: "Hybrid", ev: "EV" }[S.sv.mode];
+    $("svBasis").textContent = `${series().name} ${sh.sku ?? sh.vlt}% · ${window.SAVINGS.BODY[S.sv.body].label} · ${mode} · ` +
+      `${(+S.sv.miles).toLocaleString("en-US")} mi · ${st ? st.name : "U.S. average"} climate`;
+    const unit = r.unit, pct = (x) => Math.round(x * 100) + "%";
+    const rows = [
+      ["Your A/C use", `${r.ev ? Math.round(r.acUse) : r.acUse.toFixed(1)} ${unit} a year`, "NREL average · climate + miles"],
+      ["Caused by sun through the glass", pct(r.solarShare), "NREL"],
+      ["Through side & rear glass", pct(r.filmedShare), "windshield excluded"],
+      ["Body style glass area", "×" + r.glaze.toFixed(2), window.SAVINGS.BODY[S.sv.body].label],
+      ["Film cuts that sun heat by", r.solarCut + "%", `film vs factory glass (~${r.factoryTser}% rejected)` + (r.privacy ? "; rear privacy glass credited" : "")],
+    ];
+    $("svNote").innerHTML = `<div class="mtable">` +
+      rows.map(([l, v, src]) => `<div class="mrow"><span class="mlab">${l}</span><span class="mval">${v}</span><span class="msrc">${src}</span></div>`).join("") +
+      `<div class="mrow tot"><span class="mlab">Saved</span><span class="mval">${qty} · ${svMoney(r.money)} a year</span><span class="msrc">at $${(+r.price).toFixed(2)} / ${unit}</span></div></div>` +
+      `<p class="mhead">Directional estimate from U.S. DOE / NREL vehicle air-conditioning research — real savings vary with parking, driving and the vehicle. ` +
+      `The comfort difference (a cooler cabin, faster cool-down) comes either way.</p>`;
   }
 
   // ---------- cooling cost savings (buildings) ----------
@@ -1198,7 +1224,11 @@
       .sort((a, b) => a[1].name.localeCompare(b[1].name))
       .map(([code, s]) => `<option value="${code}">${s.name}</option>`).join("");
     $("lawSelect").innerHTML = `<option value="">Select your state…</option>` + opts;
-    $("lawSelect").addEventListener("change", () => { S.usState = $("lawSelect").value; renderLaw(); renderSavings(); });
+    $("lawSelect").addEventListener("change", () => {
+      S.usState = $("lawSelect").value;
+      if ($("svState")) $("svState").value = S.usState;
+      renderLaw(); renderSavings();
+    });
   }
 
   function windshieldRow(st) {
@@ -1369,6 +1399,7 @@
     const envs = (window.VIEWER3D && window.VIEWER3D.environments) || [];
     const cur = envs.find((e) => e.id === (S.env || (window.VIEWER3D && window.VIEWER3D.environment)));
     if ($("hudStudioDot")) $("hudStudioDot").style.background = (cur && cur.swatch) || "#ccc";
+    if ($("hudStudioName")) $("hudStudioName").textContent = (cur && cur.name) || "";
     if ($("hudStudioBtn")) $("hudStudioBtn").setAttribute("aria-label", "Studio: " + ((cur && cur.name) || "") + " — change");
     const H = $("stageFrame").clientHeight, side = $("hud").querySelector(".hud-side");
     // (a compact stage frames the car smaller, so it already clears the rail)

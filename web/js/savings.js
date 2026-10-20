@@ -144,7 +144,16 @@
         (body.privacy ? " (factory privacy glass on the rear already rejects some — we only credit the film for the difference)" : "") +
         ". Windshield excluded. Estimates are directional — actual savings vary with parking, usage, and vehicle. " +
         "The comfort difference (cooler cabin, faster cool-down, less rolled-down driving) comes free either way.";
-      return { tiles: tiles, note: note, solarCut: solarCut };
+      var hybrid = o.mode === "hybrid";
+      var qty = ev ? kwh : gal;
+      return {
+        tiles: tiles, note: note, solarCut: solarCut,
+        // raw parts for the card's headline + "How we estimate" table
+        ev: ev, hybrid: hybrid, qty: qty, unit: ev ? "kWh" : "gal", money: qty * price, price: price,
+        tierKey: tierKey, privacy: body.privacy, glaze: body.glaze,
+        acUse: (ev ? C.AC_KWH_BASE : C.AC_GALLONS_BASE * (hybrid ? C.HYBRID_FACTOR : 1)) * tier * milesScale,
+        solarShare: C.SOLAR_SHARE, filmedShare: C.FILMED_SHARE, factoryTser: Math.round(C.FACTORY_GLASS_TSER * 100),
+      };
     },
   };
 })();

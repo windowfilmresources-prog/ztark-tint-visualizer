@@ -24,7 +24,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?rel=81">
+  <link rel="stylesheet" href="css/app.css?rel=82">
 </head>
 <body>
   <header>
@@ -48,21 +48,22 @@
         <!-- on-render controls: app.js syncHud() moves the live controls in
              here when the stage is wide enough, and back out when it isn't -->
         <div class="hud" id="hud" hidden>
-          <div class="hud-top glass" data-slot="vehicles"></div>
-          <div class="hud-mode" data-slot="mode"></div>
-          <div class="hud-side">
-            <div class="hud-rail glass" data-slot="paints" role="group" aria-label="Paint color"></div>
+          <div class="hud-tl">
+            <div class="hud-top glass" data-slot="vehicles"></div>
             <div class="hud-studio">
-              <button type="button" class="hud-studio-btn glass" id="hudStudioBtn" aria-expanded="false" aria-haspopup="true" aria-label="Studio — change">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17.2l4.6-4.4 3.6 3.3 2.6-2.4 5.2 4.6"/></svg>
-                <span class="hud-studio-dot" id="hudStudioDot"></span>
-                <span class="hud-studio-label">Studio</span>
+              <button type="button" class="hud-studio-btn glass" id="hudStudioBtn" aria-expanded="false" aria-haspopup="true">
+                <span class="hud-studio-dot" id="hudStudioDot" aria-hidden="true"></span>
+                <span class="hud-studio-txt"><span class="hud-studio-k">Studio</span><span class="hud-studio-name" id="hudStudioName"></span></span>
+                <svg class="hud-chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
               </button>
               <div class="hud-studio-menu glass" id="hudStudioMenu" hidden>
-                <div class="hud-menu-title">Studio</div>
                 <div data-slot="studio"></div>
               </div>
             </div>
+          </div>
+          <div class="hud-mode" data-slot="mode"></div>
+          <div class="hud-side">
+            <div class="hud-rail glass" data-slot="paints" role="group" aria-label="Paint color"></div>
           </div>
           <div class="hud-dock glass">
             <div class="hud-dock-row" data-slot="zones"></div>
@@ -144,29 +145,34 @@
       </div>
 
       <div class="card tint-only" id="savingsCard" hidden>
-        <div class="sv-head">
-          <h2>Fuel &amp; Energy Savings</h2>
-          <button id="svToggle" class="sv-switch" role="switch" aria-checked="false" aria-label="Show fuel and energy savings estimate"><span class="sv-knob"></span></button>
-        </div>
-        <div id="svBody" hidden>
-          <div class="sv-inputs">
-            <div class="sv-seg" id="svMode" role="group" aria-label="Powertrain">
-              <button data-m="gas" class="on">Gas</button><button data-m="hybrid">Hybrid</button><button data-m="ev">EV</button>
+        <h2>Fuel &amp; Energy Savings</h2>
+        <div class="sv-hero" id="svHero" aria-live="polite"></div>
+        <details class="sv-adjust" id="svAdjust">
+          <summary><span class="sv-basis" id="svBasis"></span><span class="sv-edit">Adjust</span></summary>
+          <div class="sv-form">
+            <div class="sv-row"><span class="sv-lab" id="svModeLab">Powertrain</span>
+              <div class="sv-seg" id="svMode" role="group" aria-labelledby="svModeLab">
+                <button type="button" data-m="gas" class="on">Gas</button><button type="button" data-m="hybrid">Hybrid</button><button type="button" data-m="ev">EV</button>
+              </div></div>
+            <div class="sv-row"><span class="sv-lab" id="svBodyLab">Body style</span>
+              <div class="sv-seg" id="svBody2" role="group" aria-labelledby="svBodyLab"></div></div>
+            <div class="sv-pair">
+              <label class="sv-field">Miles a year
+                <input id="svMiles" type="number" min="1000" max="60000" step="500" value="13500" inputmode="numeric">
+              </label>
+              <label class="sv-field" id="svPriceField">Fuel $ / gal
+                <input id="svPrice" type="number" min="1" max="9" step="0.05" value="3.10" inputmode="decimal">
+              </label>
             </div>
-            <div class="sv-seg" id="svBody2" role="group" aria-label="Body style"></div>
-            <label class="sv-field">Miles / year
-              <input id="svMiles" type="number" min="1000" max="60000" step="500" value="13500" inputmode="numeric">
-            </label>
-            <label class="sv-field" id="svPriceField">Fuel $ / gal
-              <input id="svPrice" type="number" min="1" max="9" step="0.05" value="3.10" inputmode="decimal">
+            <label class="sv-field">Climate
+              <select class="law-select" id="svState"></select>
             </label>
           </div>
-          <label class="sv-field sv-veh">Your vehicle <span class="sv-opt">(optional — helps your dealer quote)</span>
-            <input id="svVehicle" type="text" maxlength="60" placeholder="e.g. 2022 Chevrolet Tahoe" autocomplete="off">
-          </label>
-          <div class="sv-results" id="svResults"></div>
-          <div class="sv-note" id="svNote"></div>
-        </div>
+        </details>
+        <details class="sv-math" id="svMath">
+          <summary>How we estimate</summary>
+          <div id="svNote"></div>
+        </details>
       </div>
 
       <div class="card" id="bsCard" hidden>
@@ -229,7 +235,7 @@
   <script src="js/bsavings.js?rel=68"></script>
   <script src="js/brands.js?rel=69"></script>
   <script src="js/intro.js?rel=78"></script>
-  <script src="js/savings.js?rel=62"></script>
-  <script src="js/app.js?rel=83"></script>
+  <script src="js/savings.js?rel=63"></script>
+  <script src="js/app.js?rel=84"></script>
 </body>
 </html>
