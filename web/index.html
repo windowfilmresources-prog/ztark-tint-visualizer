@@ -24,7 +24,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?rel=80">
+  <link rel="stylesheet" href="css/app.css?rel=81">
 </head>
 <body>
   <header>
@@ -50,11 +50,13 @@
         <div class="hud" id="hud" hidden>
           <div class="hud-top glass" data-slot="vehicles"></div>
           <div class="hud-mode" data-slot="mode"></div>
-          <div class="hud-rail glass">
-            <div data-slot="paints"></div>
+          <div class="hud-side">
+            <div class="hud-rail glass" data-slot="paints" role="group" aria-label="Paint color"></div>
             <div class="hud-studio">
-              <button type="button" class="hud-studio-btn" id="hudStudioBtn" aria-expanded="false" aria-haspopup="true" title="Studio">
-                <span class="env-dot" id="hudStudioDot"></span>
+              <button type="button" class="hud-studio-btn glass" id="hudStudioBtn" aria-expanded="false" aria-haspopup="true" aria-label="Studio — change">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17.2l4.6-4.4 3.6 3.3 2.6-2.4 5.2 4.6"/></svg>
+                <span class="hud-studio-dot" id="hudStudioDot"></span>
+                <span class="hud-studio-label">Studio</span>
               </button>
               <div class="hud-studio-menu glass" id="hudStudioMenu" hidden>
                 <div class="hud-menu-title">Studio</div>
@@ -69,6 +71,14 @@
             <div class="hud-dock-foot" data-slot="hold"></div>
           </div>
         </div>
+      </div>
+      <!-- compact (phone) on-render controls: the rows that would cover a small car -->
+      <div class="hud-sheet" id="hudSheet" hidden>
+        <div data-sheet="mode"></div>
+        <div data-sheet="zones"></div>
+        <div data-sheet="shades"></div>
+        <div data-sheet="cover"></div>
+        <div data-sheet="hold"></div>
       </div>
       <div class="stage-tools">
         <div class="group"><span class="group-label">Vehicle</span><span id="vehTabs" class="group"></span></div>
@@ -201,19 +211,16 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="cta-tagline" id="ctaTagline"></div>
-        <a class="cta-btn" id="dealerBtn" href="#" target="_top">Find a Dealer</a>
-      </div>
     </section>
   </main>
 
   <footer id="disclaimer"></footer>
+  <div class="spec-tip" id="specTip" role="tooltip" aria-hidden="true" hidden></div>
 
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
   </script>
-  <script type="module" src="js/viewer3d.js?rel=85"></script>
+  <script type="module" src="js/viewer3d.js?rel=86"></script>
   <script src="js/vehicles.js?rel=62"></script>
   <script src="js/photocars.js?rel=62"></script>
   <script src="js/tintlaws.js?rel=62"></script>
@@ -223,6 +230,6 @@
   <script src="js/brands.js?rel=69"></script>
   <script src="js/intro.js?rel=78"></script>
   <script src="js/savings.js?rel=62"></script>
-  <script src="js/app.js?rel=82"></script>
+  <script src="js/app.js?rel=83"></script>
 </body>
 </html>

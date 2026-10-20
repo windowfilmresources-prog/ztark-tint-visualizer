@@ -22,14 +22,6 @@ export const ZONES = ["windshield", "front", "rear", "back"];
 // -------------------------------------------------------------------------
 const ENVIRONMENTS = [
   {
-    // soft clean white — a lighter gray, NOT a blown-out harsh white
-    id: "white", name: "White Studio", swatch: "#ffffff", hdri: "studio_small_09.hdr",
-    bg: { grad: ["#f3f5f6", "#e3e7ea"] }, exposure: 0.9, studio: { dome: [[0.95, 0.96, 0.97], [0.78, 0.79, 0.8], [0.45, 0.46, 0.47]], top: 3.2, side: 2.4, rim: 1.8 },
-    floor: { color: 0xeef0f2, roughness: 0.6, metalness: 0.0, env: 0.45 },
-    rig: { key: [0xfff6ee, 1.12], fill: [0xe4ecf5, 0.45], rim: [0xffffff, 0.42] },
-    fog: [0xe6e9ec, 11, 30], envInt: 0.85, cabin: 0.62,
-  },
-  {
     id: "gray", name: "Neutral Gray", swatch: "#a8acb0", hdri: "photo_studio_01.hdr",
     bg: { grad: ["#bcc0c4", "#94989d"] }, exposure: 0.92, studio: { dome: [[0.5, 0.51, 0.52], [0.36, 0.365, 0.37], [0.18, 0.18, 0.185]], top: 3.6, side: 2.8, rim: 2.2 },
     floor: { color: 0xa6aaae, roughness: 0.5, metalness: 0.0, env: 0.65 },
@@ -42,13 +34,6 @@ const ENVIRONMENTS = [
     floor: { color: 0x1b1d20, roughness: 0.55, metalness: 0.0, env: 0.42 },
     rig: { key: [0xfff6ee, 1.55], fill: [0x9fb2cc, 0.28], rim: [0xffffff, 0.85] },
     fog: [0x191b1e, 12, 34], envInt: 1.0, cabin: 0.22,
-  },
-  {
-    id: "showroom", name: "Warm Showroom", swatch: "#6f5a43", hdri: "brown_photostudio_02.hdr",
-    bg: { grad: ["#3b342e", "#211c19"] }, exposure: 1.0, studio: { dome: [[0.2, 0.16, 0.12], [0.11, 0.088, 0.068], [0.04, 0.032, 0.026]], top: 3.8, side: 3.0, rim: 2.4 },
-    floor: { color: 0x241f1b, roughness: 0.55, metalness: 0.0, env: 0.48 },
-    rig: { key: [0xffe9cf, 1.42], fill: [0xf0e0cc, 0.34], rim: [0xfff2e0, 0.62] },
-    fog: [0x241f1b, 12, 34], envInt: 1.0, cabin: 0.26,
   },
   {
     // outdoor HDRI drives the reflections + light; a blended sky gradient is
@@ -1154,7 +1139,14 @@ const PPF_FINISH = {
   gunmetal:  { rough: 0.5, metal: 0.3, cc: 0.12, ccr: 0.5, spec: 0.6, color: 0x50555b, rest: 0 },
   carbon:    { rough: 0.34, metal: 0.15, cc: 1.0, ccr: 0.04, spec: 0.2, color: 0x0e0e0f, rest: 0, pattern: 1 },
 };
-const PPF_HIGHLIGHT = 0.55; // coverage wash while "show coverage" is held
+// Clear films: a coverage highlight stays on so the shopper sees exactly where
+// the film goes (the film itself is invisible). It is a clean, flat highlight
+// layer in the highlight colour with a crisp boundary — no pattern, no edge
+// line. Colour films show their own finish instead. (The shader also has a
+// glancing-angle term and hatch / honeycomb / dot textures, all off.)
+let PPF_HIGHLIGHT = 0.2;   // layer opacity
+let PPF_FRES = 0;          // 0 = flat layer, 1 = all at glancing angles
+let PPF_TEX = 0, PPF_TEX_K = 0; // texture style (3 hatch, 1 honeycomb, 2 dots) and its strength
 const ppfU = {
   ppfMode: { value: 0 },
   ppfA: { value: new THREE.Vector4(0, 1, 1.4, 0.6) },       // axis is x?, front sign, partial edge, door edge
@@ -1165,12 +1157,13 @@ const ppfU = {
   ppfHL: { value: 0 },
   ppfEdge: { value: 0 },
   ppfPattern: { value: 0 },
-  ppfC2: { value: new THREE.Vector4(0.7, -1, 0, 0) },       // hood half-width, base specular scale
+  ppfC2: { value: new THREE.Vector4(0.7, -1, 0, 0) },       // hood half-width, base specular scale, fresnel, texture strength
+  ppfPx: { value: 1 },                                        // device pixel ratio (screen-space hatch)
 };
 const PPF_FRAG_HEAD = `
 varying vec3 vPpfP; varying vec3 vPpfN;
 uniform float ppfMode; uniform vec4 ppfA; uniform vec4 ppfB; uniform vec4 ppfFin; uniform vec4 ppfCol;
-uniform vec3 ppfAccent; uniform float ppfHL; uniform float ppfEdge; uniform float ppfPattern; uniform vec4 ppfC2;
+uniform vec3 ppfAccent; uniform float ppfHL; uniform float ppfEdge; uniform float ppfPattern; uniform vec4 ppfC2; uniform float ppfPx;
 float ppfC = 0.0; float ppfE = 0.0;
 void ppfCover() {
   if (ppfMode < 0.5) return;
@@ -1197,9 +1190,42 @@ void ppfCover() {
     ppfC = max(max(hood, roof), mir);
   }
 }
+// coverage texture for clear films. Style 3 = diagonal hatch in screen space —
+// the familiar "this area is selected" stripe, the same width and angle at any
+// zoom. Styles 1 (honeycomb) and 2 (dot grid) live in the car's own space
+// (triplanar by the dominant normal), faded out before they can moire.
+float ppfTexture(float style) {
+  if (style < 0.5) return 0.0;
+  if (style > 2.5) {
+    float c = (gl_FragCoord.x + gl_FragCoord.y) / (ppfPx * 12.0);
+    float f = abs(fract(c) - 0.5);                 // 0 mid-stripe, 0.5 mid-gap
+    float fw = fwidth(c);
+    return 1.0 - smoothstep(0.17 - fw, 0.17 + fw, f);
+  }
+  vec3 an = abs(normalize(vPpfN));
+  vec2 q = (an.y > 0.6 ? vPpfP.xz : (an.x > an.z ? vPpfP.zy : vPpfP.xy)) * 16.0;
+  float v;
+  if (style < 1.5) {
+    vec2 r = vec2(1.0, 1.7320508), h = r * 0.5;
+    vec2 a = mod(q, r) - h, b = mod(q - h, r) - h;
+    vec2 g = dot(a, a) < dot(b, b) ? a : b;
+    vec2 k = abs(g);
+    float d = 0.5 - max(dot(k, vec2(0.5, 0.8660254)), k.x);   // 0 on the cell edge
+    float fw = fwidth(d);
+    v = 1.0 - smoothstep(fw * 0.6, fw * 1.8, d);
+    v *= clamp(1.6 - fw * 9.0, 0.0, 1.0);
+  } else {
+    vec2 g = fract(q) - 0.5;
+    float d = length(g) - 0.13;
+    float fw = fwidth(d);
+    v = 1.0 - smoothstep(-fw, fw, d);
+    v *= clamp(1.6 - fw * 6.0, 0.0, 1.0);
+  }
+  return v;
+}
 vec3 ppfFilmColor() {
   vec3 fc = ppfCol.rgb;
-  if (ppfPattern > 0.5) {                               // 2x2 twill carbon weave, in the car's own space
+  if (ppfPattern > 0.5 && ppfPattern < 1.5) {          // 2x2 twill carbon weave, in the car's own space
     vec3 an = abs(normalize(vPpfN));
     vec2 q = (an.y > 0.6 ? vPpfP.xz : (an.x > an.z ? vPpfP.zy : vPpfP.xy)) * 150.0;
     float fw = max(fwidth(q.x), fwidth(q.y));
@@ -1227,11 +1253,12 @@ function installPPF(m) {
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, ppfFin.x < 0.0 ? roughnessFactor : ppfFin.x, ppfC);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, ppfFin.y < 0.0 ? metalnessFactor : ppfFin.y, ppfC);")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nif (ppfC2.y >= 0.0) material.specularColor *= mix(1.0, ppfC2.y, ppfC);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = mix(material.clearcoat, ppfFin.z, ppfC);\nmaterial.clearcoatRoughness = mix(material.clearcoatRoughness, max(ppfFin.w, 0.0525), ppfC);\n#endif")
-      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n{ float pk = clamp(ppfC * ppfHL + ppfE * ppfEdge, 0.0, 0.9);\n" +
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n{ float ppfFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.0);\n" +
+        "float pk = clamp(ppfC * ppfHL * (mix(1.0, 2.6 * ppfFr, ppfC2.z) + ppfC2.w * ppfTexture(ppfPattern > 1.5 ? ppfPattern - 1.0 : 0.0)) + ppfE * ppfEdge, 0.0, 0.9);\n" +
         // mix in display (gamma) space: a linear-light mix swamps dark paint — 11% read as a repaint
         "if (pk > 0.0) gl_FragColor.rgb = pow(mix(pow(max(gl_FragColor.rgb, 0.0), vec3(0.4545)), pow(ppfAccent, vec3(0.4545)), pk), vec3(2.2)); }");
   };
-  m.customProgramCacheKey = () => "ppf-v3";
+  m.customProgramCacheKey = () => "ppf-v6";
   m.needsUpdate = true;
 }
 // Where the film edges fall on THIS car, measured from its geometry (world
@@ -1283,25 +1310,29 @@ function measureForPPF(root, bodyMats, zoneMeshes, carAxis) {
 }
 function applyPPF() {
   const cfg = state.ppf, f = state.ppfFrame;
+  if (state.renderer) ppfU.ppfPx.value = state.renderer.getPixelRatio();
   if (!cfg || !f || !PPF_MODES[cfg.coverage]) { ppfU.ppfMode.value = 0; return; }
   const fin = PPF_FINISH[cfg.finish] || PPF_FINISH.gloss;
   ppfU.ppfMode.value = PPF_MODES[cfg.coverage];
   ppfU.ppfA.value.set(f.axisX, f.front, f.partial, f.door);
   ppfU.ppfB.value.set(f.rocker, f.belt, f.roof, f.mirror);
-  ppfU.ppfC2.value.set(f.hood, fin.spec != null ? fin.spec : -1, 0, 0);
+  ppfU.ppfC2.value.set(f.hood, fin.spec != null ? fin.spec : -1, PPF_FRES, PPF_TEX_K);
   ppfU.ppfFin.value.set(fin.rough, fin.metal, fin.cc, fin.ccr);
   if (fin.color != null) { const c = new THREE.Color(fin.color); ppfU.ppfCol.value.set(c.r, c.g, c.b, 1); } else ppfU.ppfCol.value.w = 0;
-  ppfU.ppfPattern.value = fin.pattern ? 1 : 0;
+  ppfU.ppfPattern.value = fin.pattern ? 1 : cfg.highlight && PPF_TEX ? 1 + PPF_TEX : 0;
   if (cfg.accent) ppfU.ppfAccent.value.set(cfg.accent);
 }
 // A coverage change flashes the covered area in the accent colour, then
 // settles: clear films keep a light wash + a crisp edge line (they are
 // invisible by design — the wash IS the visualisation); colour films need none.
 let _ppfAnim = 0;
+function ppfRest(cfg) {
+  if (!cfg) return 0;
+  return cfg.highlight ? PPF_HIGHLIGHT : (PPF_FINISH[cfg.finish] || PPF_FINISH.gloss).rest;
+}
 function pulsePPF() {
   const cfg = state.ppf;
-  const fin = (cfg && PPF_FINISH[cfg.finish]) || PPF_FINISH.gloss;
-  const rest = cfg ? fin.rest : 0, edge = cfg ? (fin.color != null ? 0 : 0.85) : 0;
+  const rest = ppfRest(cfg), edge = 0;
   const from = cfg ? Math.max(0.62, rest) : 0, t0 = performance.now(), gen = ++_ppfAnim;
   const tick = (now) => {
     if (gen !== _ppfAnim) return;
@@ -2320,9 +2351,8 @@ window.VIEWER3D = {
   setPPF(cfg, quiet) {
     state.ppf = cfg || null;
     applyPPF();
-    // { highlight: true }: hold-to-show-coverage — a steady wash + edge line
-    if (cfg && cfg.highlight) { _ppfAnim++; ppfU.ppfHL.value = PPF_HIGHLIGHT; ppfU.ppfEdge.value = 0.85; return; }
-    if (quiet) { const fin = (cfg && PPF_FINISH[cfg.finish]) || PPF_FINISH.gloss; ppfU.ppfHL.value = cfg ? fin.rest : 0; ppfU.ppfEdge.value = cfg && fin.color == null ? 0.85 : 0; _ppfAnim++; }
+    // { highlight: true }: keep the coverage highlight on after the selection flash
+    if (quiet) { _ppfAnim++; ppfU.ppfHL.value = ppfRest(cfg); ppfU.ppfEdge.value = 0; }
     else pulsePPF();
   },
   get ppfFinishes() { return Object.keys(PPF_FINISH); },
@@ -2563,6 +2593,7 @@ window.VIEWER3D = {
     });
     return { frame: f, islands: out.sort((a, b) => b.lat[1] - a.lat[1]).slice(0, 12) };
   },
+  debugPPFLook(hl, fres, tex, texK) { PPF_HIGHLIGHT = hl; PPF_FRES = fres; PPF_TEX = tex || 0; PPF_TEX_K = texK || 0; applyPPF(); if (state.ppf) { _ppfAnim++; ppfU.ppfHL.value = ppfRest(state.ppf); } },
   debugMatInfo() {
     const out = new Map();
     if (!state.carRoot) return [];

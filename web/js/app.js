@@ -37,6 +37,32 @@
   // ---------- theme ----------
   const root = document.documentElement;
   Object.entries(BRAND.theme).forEach(([k, v]) => root.style.setProperty(k, v));
+  // Accent as TEXT (card headings, tech pills, meters) must read on the panel:
+  // a deep brand red on near-black panels doesn't. Dark themes get the accent
+  // lifted toward white until it clears 4.5:1; buttons keep the true accent.
+  (function accentInk() {
+    const hex = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec((h || "").trim()); if (!m) return null;
+      const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const lum = (c) => { const f = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+    const ac = hex(BRAND.theme["--accent"]), bg = hex(BRAND.theme["--panel-bg"]);
+    if (!ac || !bg || lum(bg) > 0.2) return; // light panels keep the brand accent as is
+    // lift lightness (keeping the hue and a strong saturation) so a brand red
+    // stays red, not salmon
+    const toHsl = ([r, g, b]) => { r /= 255; g /= 255; b /= 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+      if (!d) return [0, 0, l];
+      const s = d / (1 - Math.abs(2 * l - 1));
+      const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return [(h * 60 + 360) % 360, s, l]; };
+    const toRgb = ([h, s, l]) => { const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+      const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+      return [r, g, b].map((v) => Math.round((v + m) * 255)); };
+    const [h, sat, l0] = toHsl(ac);
+    let c = ac;
+    for (let l = l0; (lum(c) + 0.05) / (lum(bg) + 0.05) < 4.5 && l < 0.97; l += 0.01) c = toRgb([h, Math.max(sat, 0.78), l]);
+    root.style.setProperty("--accent-ink", `rgb(${c.join(",")})`);
+  })();
   // on-render controls are glass panels in the brand's own panel colours
   (function hudTheme() {
     const rgb = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim()); if (!m) return null;
@@ -72,14 +98,18 @@
   document.getElementById("heroEyebrow").textContent = hero.eyebrow || "";
   document.getElementById("heroTitle").textContent = hero.title || "";
   document.getElementById("heroSub").textContent = hero.sub || "";
-  document.getElementById("ctaTagline").textContent = BRAND.ctaTagline || "";
-  document.getElementById("dealerBtn").href = BRAND.dealerUrl || "#";
-  document.getElementById("dealerBtn").textContent = BRAND.dealerCta || "Find an Installer";
+  // (the Find-a-Dealer card was removed from the page; brand pages carry their own)
+  if (document.getElementById("ctaTagline")) document.getElementById("ctaTagline").textContent = BRAND.ctaTagline || "";
+  if (document.getElementById("dealerBtn")) {
+    document.getElementById("dealerBtn").href = BRAND.dealerUrl || "#";
+    document.getElementById("dealerBtn").textContent = BRAND.dealerCta || "Find an Installer";
+  }
   // lead enrichment: carry the shopper's vehicle (from the savings card) on the
   // dealer link so downstream pages/forms can pick it up
   function updateDealerLink() {
     const base = BRAND.dealerUrl || "#";
     const v = S.sv && S.sv.vehicle;
+    if (!document.getElementById("dealerBtn")) return;
     document.getElementById("dealerBtn").href =
       v ? base + (base.includes("?") ? "&" : "?") + "vehicle=" + encodeURIComponent(v) : base;
   }
@@ -465,7 +495,7 @@
     }
     if (ppfOn()) {
       const label = `${ppfFilm().name} · ${PPF_COVER[S.ppf.coverage].name}`;
-      el.textContent = !S.comparing ? label : ppfIsColor() ? "Bare paint (comparing)" : `${label} · coverage shown`;
+      el.textContent = S.comparing ? "Bare paint (comparing)" : label;
       return;
     }
     if (S.comparing) { el.textContent = "Factory glass (comparing)"; return; }
@@ -496,18 +526,16 @@
   function ppfIsColor() { return PPF_COLOR.includes(ppfFilm().finish); }
   function applyPPFView(quiet) {
     if (!MODE_3D || !window.VIEWER3D || !window.VIEWER3D.setPPF || !window.VIEWER3D.carReady) return;
-    const color = ppfOn() && ppfIsColor();
-    const on = ppfOn() && !(S.comparing && color);
+    const on = ppfOn() && !S.comparing;
     window.VIEWER3D.setPPF(on ? { coverage: S.ppf.coverage, finish: ppfFilm().finish, accent: BRAND.ppf.accent,
-      highlight: S.comparing && !color } : null, quiet);
+      highlight: !ppfIsColor() } : null, quiet);
   }
   function renderHold() {
     const hold = $("holdCompare");
     if (!hold || S.space !== "vehicles") return;
-    const ppf = ppfOn(), color = ppf && ppfIsColor();
-    hold.textContent = !ppf ? "Hold: factory glass" : color ? "Hold: bare paint" : "Hold: show coverage";
-    hold.title = !ppf ? "Press and hold to see factory glass"
-      : color ? "Press and hold to see the car without film" : "Press and hold to highlight where the film goes";
+    const ppf = ppfOn();
+    hold.textContent = ppf ? "Hold: bare paint" : "Hold: factory glass";
+    hold.title = ppf ? "Press and hold to see the car without film" : "Press and hold to see factory glass";
   }
 
   function renderPPF() {
@@ -552,10 +580,9 @@
     $("ppfCoverNote").textContent = PPF_COLOR.includes(film.finish)
       ? "Color films change the look of every panel they cover." + (lowContrast ? " Pick a lighter paint color to see the contrast." : "")
       : film.finish === "matte"
-        ? "Clear matte film turns the covered paint satin — same color, no shine. Hold “Show coverage” to see exactly where it goes."
-        : "Clear film is invisible once installed — the thin line marks the film edge. Hold “Show coverage” to see exactly what is covered.";
-    $("ppfSpecs").innerHTML = (film.specs || []).map(([v, l]) =>
-      `<div class="spec"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join("");
+        ? "Clear matte film turns the covered paint satin — same color, no shine. The highlight shows where it goes."
+        : "Clear film is invisible once installed — the highlight shows exactly what it covers. Hold “Bare paint” to compare.";
+    $("ppfSpecs").innerHTML = (film.specs || []).map(([v, l]) => specCell(v, l, "", ppfTipKey(v, l))).join("");
     $("ppfNote").textContent = film.note || "";
     renderHold();
   }
@@ -595,6 +622,7 @@
     if (S.space === space) return;
     S.space = space;
     track("viz_space", space);
+    syncHud(); // controls back home (or onto the render) before this space edits their cards
     const auto = space === "vehicles";
     // cards that only make sense for vehicles
     // the shade chips live in the same card as the zone bar — hide only the
@@ -683,13 +711,16 @@
   // ---------- stage tools ----------
   function renderStageTools() {
     renderSpaceTabs();
+    // controls first go where this space wants them (on the render, or home in
+    // the tool rows) — the show/hide below must act on their final parents, or
+    // a control moved home afterwards reappears in a space that hid it
+    syncHud();
     const building = S.space !== "vehicles";
     $("vehTabs").parentElement.style.display = building ? "none" : "";
     $("paints").parentElement.style.display = building ? "none" : "";
     if ($("envTabs")) $("envTabs").parentElement.style.display = building ? "none" : "";
     $("holdCompare").style.display = ""; // hold-to-compare works in every space
     renderViewTabs(building);
-    syncHud();
     if (building) return;
     const fleet = MODE_3D ? fleet3D() : FLEET2D;
     const tabs = $("vehTabs");
@@ -879,19 +910,89 @@
     }
   }
 
+  // ---------- spec tiles ----------
+  // Big number, a meter for percentages, plain-language label + the trade
+  // abbreviation, and an info tip (hover, keyboard focus or tap) saying what
+  // the number means.
+  const SPEC_TIPS = {
+    vlt: "Visible light transmission — how much daylight passes through the film. Lower means darker and more private: 5% is limo-dark, 70% is nearly clear.",
+    tser: "Total solar energy rejected — the share of the sun's energy (visible light, infrared and UV together) the film keeps out. The best single measure of how much cooler it stays inside.",
+    irr: "Infrared rejection — how much of the sun's infrared, the heat you feel on your skin, the film blocks. It is measured on the infrared band only, so it runs higher than TSER.",
+    uv: "Ultraviolet rejection — UV fades upholstery and dashboards and damages skin. Quality films block 99% or more.",
+    glare: "Glare reduction — how much the film cuts the glare of bright sun and reflections compared with bare glass.",
+    thickness: "Film thickness in mils (thousandths of an inch). A thicker film absorbs more of a rock chip's impact.",
+    gloss: "Gloss, in gloss units (GU) — the higher the number, the shinier and clearer the finish looks over the paint.",
+    heal: "Light swirls and fine scratches in the top coat disappear on their own with warmth from the sun or warm water.",
+    hydro: "Water beads up and rolls off, taking dirt with it, so the film stays cleaner between washes.",
+    finish: "How the covered paint looks once the film is on.",
+    edge: "The film's edges are finished so they disappear into the paint.",
+    warranty: "Warranty coverage for the film when installed and registered by an authorized dealer.",
+  };
+  function ppfTipKey(v, l) {
+    const t = (v + " " + l).toLowerCase();
+    if (/self-?heal/.test(t)) return "heal";
+    if (/hydrophobic/.test(t)) return "hydro";
+    if (/warranty/.test(t)) return "warranty";
+    if (/thickness|\bmil\b/.test(t)) return "thickness";
+    if (/\bgu\b|^gloss$/.test(l.toLowerCase()) || /\bgu\b/.test(t)) return "gloss";
+    if (/edge/.test(t)) return "edge";
+    if (/finish/.test(t)) return "finish";
+    return null;
+  }
+  function specCell(val, label, abbr, tipKey) {
+    const m = /^(-?\d+(?:\.\d+)?)%$/.exec(String(val).trim());
+    const num = m ? +m[1] : null;
+    const valHTML = m ? `${m[1]}<span class="u">%</span>` : String(val);
+    const tip = tipKey && SPEC_TIPS[tipKey];
+    return `<div class="spec${tip ? " has-tip" : ""}"${tip ? ` tabindex="0" data-tip="${tip.replace(/"/g, "&quot;")}"` : ""}>
+      <div class="val${m ? "" : " txt"}">${valHTML}</div>
+      ${num != null ? `<div class="meter" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, num))}%"></i></div>` : ""}
+      <div class="lbl">${label}</div>
+      ${abbr ? `<div class="abbr">${abbr}</div>` : ""}
+      ${tip ? `<span class="i" aria-hidden="true">i</span><span class="sr">${tip}</span>` : ""}
+    </div>`;
+  }
+  // one shared tip element, placed above the tile (below it near the top edge)
+  (function wireSpecTips() {
+    const tipEl = $("specTip");
+    if (!tipEl) return;
+    let cur = null;
+    const show = (t) => {
+      cur = t;
+      tipEl.textContent = t.dataset.tip;
+      tipEl.hidden = false;
+      const r = t.getBoundingClientRect(), w = Math.min(280, window.innerWidth - 16);
+      tipEl.style.width = w + "px";
+      const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const h = tipEl.offsetHeight;
+      const above = r.top - h - 10 >= 4;
+      tipEl.style.left = left + "px";
+      tipEl.style.top = (above ? r.top - h - 10 : r.bottom + 10) + "px";
+      tipEl.style.setProperty("--ax", (r.left + r.width / 2 - left) + "px");
+      tipEl.classList.toggle("below", !above);
+    };
+    const hide = (t) => { if (!t || t === cur) { tipEl.hidden = true; cur = null; } };
+    document.addEventListener("pointerover", (e) => { const t = e.target.closest && e.target.closest(".spec.has-tip"); if (t && e.pointerType !== "touch") show(t); });
+    document.addEventListener("pointerout", (e) => { const t = e.target.closest && e.target.closest(".spec.has-tip"); if (t && !t.contains(e.relatedTarget) && document.activeElement !== t) hide(t); });
+    document.addEventListener("focusin", (e) => { const t = e.target.closest && e.target.closest(".spec.has-tip"); if (t) show(t); });
+    document.addEventListener("focusout", (e) => { const t = e.target.closest && e.target.closest(".spec.has-tip"); if (t) hide(t); });
+    document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".spec.has-tip"); if (t) { if (cur === t && e.detail) { t.blur(); hide(); } else { t.focus(); show(t); } } });
+    window.addEventListener("scroll", () => hide(), true);
+    window.addEventListener("resize", () => hide());
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+  })();
+
   function renderSpecs() {
     let sh, warranty;
     if (S.space !== "vehicles") {
       sh = bShade() || bSeries().shades[0];
       warranty = bSeries().warranty;
-      const cells = [
-        [sh.vlt + "%", "VLT"],
-        [sh.tser != null ? sh.tser + "%" : "—", "Heat Rejection"],
-        [sh.glare != null ? sh.glare + "%" : "—", "Glare Reduction"],
-        [sh.uv != null ? sh.uv + "%" : "—", "UV Reject"],
-      ];
-      $("specs").innerHTML = cells.map(([v, l]) =>
-        `<div class="spec"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join("");
+      $("specs").innerHTML = [
+        specCell(sh.vlt + "%", "Light through", "VLT", "vlt"),
+        specCell(sh.tser != null ? sh.tser + "%" : "—", "Heat rejected", "TSER", "tser"),
+        specCell(sh.glare != null ? sh.glare + "%" : "—", "Glare cut", "", "glare"),
+        specCell(sh.uv != null ? sh.uv + "%" : "—", "UV blocked", "UV", "uv"),
+      ].join("");
       $("specsNote").textContent = warranty || "";
       return;
     }
@@ -902,14 +1003,12 @@
     const tech = sh.tech || series().tech || "";
     $("seriesTech").textContent = tech;
     $("seriesTech").style.display = tech ? "inline-block" : "none";
-    const cells = [
-      [sh.vlt + "%", "VLT"],
-      [sh.tser != null ? sh.tser + "%" : "—", "TSER"],
-      [sh.ir != null ? sh.ir + "%" : "—", "IR Reject"],
-      [sh.uv != null ? sh.uv + "%" : "—", "UV Reject"],
-    ];
-    $("specs").innerHTML = cells.map(([v, l]) =>
-      `<div class="spec"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join("");
+    $("specs").innerHTML = [
+      specCell(sh.vlt + "%", "Light through", "VLT", "vlt"),
+      specCell(sh.tser != null ? sh.tser + "%" : "—", "Heat rejected", "TSER", "tser"),
+      specCell(sh.ir != null ? sh.ir + "%" : "—", "Infrared blocked", "IRR", "irr"),
+      specCell(sh.uv != null ? sh.uv + "%" : "—", "UV blocked", "UV", "uv"),
+    ].join("");
     $("specsNote").textContent = series().warranty || "";
     renderSavings();
   }
@@ -1178,79 +1277,109 @@
     const main = document.querySelector("main"), cs = getComputedStyle(main);
     const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     const rest = panel.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom + pad;
-    // with the controls on the render the stage carries more of the tool: let it grow
-    const minH = Math.round(Math.min(W * 0.6, H * 0.5));
-    const maxH = Math.round(hudOn ? Math.min(W * 0.95, H * 0.64) : Math.min(W * 0.78, H * 0.6));
+    // with the controls on the render the stage carries more of the tool: let
+    // it grow (a phone-width stage also holds the pills + paint rail)
+    const compact = hudMode === "compact";
+    const minH = Math.round(compact ? Math.min(W * 0.84, H * 0.56) : Math.min(W * 0.6, H * 0.5));
+    // (a frame far taller than the tool — a brand page that fixes it at 1650px
+    // — lets the car take the spare height, up to a square stage)
+    const maxH = Math.round(compact ? Math.min(W * 0.9, H * 0.56) : hudOn ? Math.min(W * (H > W * 1.6 ? 1.0 : 0.95), H * 0.64) : Math.min(W * 0.78, H * 0.6));
     const h = Math.max(minH, Math.min(maxH, Math.floor(H - rest)));
     if (stage.offsetHeight !== h) root.style.setProperty("--stage-h", h + "px");
     stage.classList.toggle("pin", rest + h > H + 1 && h <= H * 0.5);
   }
 
   // ---------- on-render controls (HUD) ----------
-  // The controls you use while watching the car live on the render when the
-  // stage is wide enough; below that width the glass would cover the car, so
-  // the classic layout stays. The live elements are MOVED (handlers, ids and
-  // render functions untouched) and put back exactly where they were.
-  // Preview flag until approved: ?hud=1 on, ?hud=0 off.
-  const HUD_DEFAULT = false;
+  // The controls you use while watching the car live on the render. Wide
+  // stages ("full"): vehicle pills, Tint|PPF, paint rail + studio, and a dock
+  // with windows + shades / coverage. Narrow stages — phones ("compact"): the
+  // pills, paint rail and studio stay on the car; Tint|PPF, windows + shades /
+  // coverage and compare move to a sheet right under it, sized for thumbs.
+  // The live elements are MOVED (handlers, ids and render functions untouched)
+  // and put back exactly where they were. ?hud=0 turns it off.
+  const HUD_DEFAULT = true;
   const HUD_WANTED = qs.get("hud") === "1" || (HUD_DEFAULT && qs.get("hud") !== "0");
-  const HUD_MIN_W = 620;
+  const HUD_FULL_W = 620;
   const HUD_PARTS = [["vehTabs", "vehicles"], ["modeSwitch", "mode"], ["paints", "paints"], ["envTabs", "studio"],
     ["zoneBar", "zones"], ["shadeChips", "shades"], ["ppfCover", "cover"], ["holdCompare", "hold"]];
+  const SHEET_PARTS = new Set(["mode", "zones", "shades", "cover", "hold"]);
   const hudHome = new Map(); // element -> placeholder at its normal spot
-  var hudOn = false; // var: fitEmbed reads it before this block runs
-  function hudSlot(name) { return $("hud").querySelector(`[data-slot="${name}"]`); }
-  function syncHud() {
-    const frame = $("stageFrame"), hud = $("hud");
-    if (!frame || !hud) return;
-    const want = HUD_WANTED && MODE_3D && S.space === "vehicles" && frame.clientWidth >= HUD_MIN_W;
-    if (want !== hudOn) {
-      hudOn = want;
-      document.body.classList.toggle("hud-on", want);
-      hud.hidden = !want;
-      const emptied = new Set();
-      HUD_PARTS.forEach(([id, slot]) => {
-        const el = $(id);
-        if (!el) return;
-        if (want) {
+  const hudNotePh = document.createComment("hud:ppfCoverNote");
+  var hudOn = false;   // var: fitEmbed reads these before this block runs
+  var hudMode = "";    // "" | "full" | "compact"
+  function hudSlot(name, mode) {
+    return mode === "compact" && SHEET_PARTS.has(name)
+      ? $("hudSheet").querySelector(`[data-sheet="${name}"]`)
+      : $("hud").querySelector(`[data-slot="${name}"]`);
+  }
+  function hudPut(mode) {
+    const emptied = new Set();
+    HUD_PARTS.forEach(([id, slot]) => {
+      const el = $(id);
+      if (!el) return;
+      if (mode) {
+        if (!hudHome.has(el)) {
           const ph = document.createComment("hud:" + id);
           el.before(ph);
           hudHome.set(el, ph);
-          hudSlot(slot).appendChild(el);
-          emptied.add(ph.parentNode.closest(".card") || ph.parentNode.closest(".group") || ph.parentNode);
-        } else {
-          const ph = hudHome.get(el);
-          if (ph) { ph.after(el); ph.remove(); hudHome.delete(el); }
         }
-      });
-      // the cards / tool groups those controls came from have nothing left to show
-      document.querySelectorAll(".hud-emptied").forEach((n) => n.classList.remove("hud-emptied"));
-      emptied.forEach((n) => { if (n && !n.classList.contains("panel")) n.classList.add("hud-emptied"); });
-      // the coverage note still explains the film: it moves to the film card
-      const note = $("ppfCoverNote");
-      if (note) {
-        if (want) { note.before(hudNotePh); $("ppfKind").after(note); note.classList.add("hud-note"); }
-        else if (hudNotePh.parentNode) { hudNotePh.after(note); hudNotePh.remove(); note.classList.remove("hud-note"); }
+        hudSlot(slot, mode).appendChild(el);
+        const ph = hudHome.get(el);
+        emptied.add(ph.parentNode.closest(".card") || ph.parentNode.closest(".group") || ph.parentNode);
+      } else {
+        const ph = hudHome.get(el);
+        if (ph) { ph.after(el); ph.remove(); hudHome.delete(el); }
       }
+    });
+    // the cards / tool groups those controls came from have nothing left to show
+    document.querySelectorAll(".hud-emptied").forEach((n) => n.classList.remove("hud-emptied"));
+    emptied.forEach((n) => { if (n && !n.classList.contains("panel")) n.classList.add("hud-emptied"); });
+    // the coverage note still explains the film: it moves to the film card
+    const note = $("ppfCoverNote");
+    if (note) {
+      if (mode && !hudNotePh.parentNode) { note.before(hudNotePh); $("ppfKind").after(note); note.classList.add("hud-note"); }
+      else if (!mode && hudNotePh.parentNode) { hudNotePh.after(note); hudNotePh.remove(); note.classList.remove("hud-note"); }
+    }
+  }
+  function syncHud() {
+    const frame = $("stageFrame"), hud = $("hud"), sheet = $("hudSheet");
+    if (!frame || !hud || !sheet) return;
+    const on = HUD_WANTED && MODE_3D && S.space === "vehicles";
+    const mode = !on ? "" : frame.clientWidth >= HUD_FULL_W ? "full" : "compact";
+    if (mode !== hudMode) {
+      hudMode = mode;
+      hudOn = !!mode;
+      document.body.classList.toggle("hud-on", hudOn);
+      document.body.classList.toggle("hud-full", mode === "full");
+      document.body.classList.toggle("hud-compact", mode === "compact");
+      hud.hidden = !hudOn;
+      sheet.hidden = mode !== "compact";
+      hudPut(mode);
       const tools = document.querySelector(".stage-tools");
-      tools.classList.toggle("hud-emptied", want && ![...tools.children].some((g) => !g.classList.contains("hud-emptied") && g.style.display !== "none"));
+      tools.classList.toggle("hud-emptied", hudOn && ![...tools.children].some((g) => !g.classList.contains("hud-emptied") && g.style.display !== "none"));
       closeStudio();
+      if (document.documentElement.classList.contains("embed")) fitEmbed();
     }
     if (hudOn) hudDecor();
     else if (window.VIEWER3D && window.VIEWER3D.setViewShift) window.VIEWER3D.setViewShift(0, 0);
   }
-  const hudNotePh = document.createComment("hud:ppfCoverNote");
-  // the car rides a little higher so the dock sits on the floor, not the car
+  // keep the car clear of the controls: up for the dock, left for the side
+  // column (and down a touch under the top pills on a compact stage)
   function hudDecor() {
-    const dot = $("hudStudioDot"), envs = (window.VIEWER3D && window.VIEWER3D.environments) || [];
+    const envs = (window.VIEWER3D && window.VIEWER3D.environments) || [];
     const cur = envs.find((e) => e.id === (S.env || (window.VIEWER3D && window.VIEWER3D.environment)));
-    if (dot) dot.style.background = (cur && cur.swatch) || "#ccc";
-    if ($("hudStudioBtn")) $("hudStudioBtn").title = "Studio: " + ((cur && cur.name) || "");
-    const dock = $("hud").querySelector(".hud-dock"), H = $("stageFrame").clientHeight;
-    // up by half the dock (less the top bar), left by half the paint rail
-    const shift = Math.max(0, Math.min(H * 0.12, (dock.offsetHeight - 30) / 2));
-    const rail = $("hud").querySelector(".hud-rail");
-    if (window.VIEWER3D && window.VIEWER3D.setViewShift) window.VIEWER3D.setViewShift(Math.round(shift), Math.round((rail.offsetWidth + 12) / 2));
+    if ($("hudStudioDot")) $("hudStudioDot").style.background = (cur && cur.swatch) || "#ccc";
+    if ($("hudStudioBtn")) $("hudStudioBtn").setAttribute("aria-label", "Studio: " + ((cur && cur.name) || "") + " — change");
+    const H = $("stageFrame").clientHeight, side = $("hud").querySelector(".hud-side");
+    // (a compact stage frames the car smaller, so it already clears the rail)
+    let up = -14, left = 0;
+    if (hudMode === "full") {
+      const dock = $("hud").querySelector(".hud-dock");
+      up = Math.max(0, Math.min(H * 0.12, (dock.offsetHeight - 30) / 2));
+      left = (side.offsetWidth + 12) / 2;
+    }
+    if (window.VIEWER3D && window.VIEWER3D.setViewShift)
+      window.VIEWER3D.setViewShift(Math.round(up), Math.round(left));
   }
   function closeStudio() {
     const m = $("hudStudioMenu"), b = $("hudStudioBtn");
@@ -1286,7 +1415,7 @@
   setupSavings();
   setupBSavings();
   track("viz_view", brandId);
-  document.getElementById("dealerBtn").addEventListener("click", () =>
+  if (document.getElementById("dealerBtn")) document.getElementById("dealerBtn").addEventListener("click", () =>
     track("viz_dealer_click", S.space, (S.bs && S.bs.usState) || S.usState));
   renderSpecs();
   renderLawSelect();
