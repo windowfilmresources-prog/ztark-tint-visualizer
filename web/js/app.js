@@ -1490,6 +1490,17 @@
       });
     }
     hud.style.setProperty("--hud-side-top", top ? top + "px" : "10px");
+    // a short frame (a landscape phone, a short dealer iframe) can't hold rail +
+    // Before in one column: Before moves beside the rail, then the swatches
+    // shrink, then the column gives up the pill clearance — never onto the sheet
+    side.classList.remove("tight", "tighter", "tightest");
+    const spills = () => side.scrollHeight > side.clientHeight + 1;
+    if (hudMode === "compact" && spills()) {
+      side.classList.add("tight");
+      if (spills()) side.classList.add("tighter");
+      if (spills()) side.classList.add("tightest");
+      if (spills()) hud.style.setProperty("--hud-side-top", "10px"); // (a stage this short is barely usable anyway)
+    }
   }
   // pill widths change when the brand webfonts land (and fonts.ready can resolve
   // before they even start loading): re-fit whenever the pill row or the switch resizes

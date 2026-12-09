@@ -753,6 +753,14 @@ body.hud-compact #hud #vehTabs .veh-btn { padding: 5px 10px; font-size: 11.5px; 
 body.hud-compact .hud-tl { gap: 6px; }
 body.hud-compact .hud-side { right: 10px; top: var(--hud-side-top, 10px); bottom: 8px; }
 body.hud-compact .hud-hold { position: static; } /* under the rail: a short phone stage has no room for both in the corner */
+body.hud-compact .hud-side.tight .hud-hold { position: absolute; right: calc(100% + 6px); bottom: 0; } /* app.js fitHudSide */
+body.hud-compact #hud .hud-side.tighter .hud-rail { padding: 5px 4px; }
+body.hud-compact #hud .hud-side.tighter #paints { gap: 4px; }
+body.hud-compact #hud .hud-side.tighter .swatch { width: 16px; height: 16px; }
+body.hud-compact #hud .hud-side.tightest .hud-rail { padding: 4px 3px; }
+body.hud-compact #hud .hud-side.tightest #paints { gap: 3px; }
+body.hud-compact #hud .hud-side.tightest .swatch { width: 13px; height: 13px; }
+#stageFrame:has(.hud-side.tight) .stage .photo-credit { right: 100px; }
 body.hud-compact #hud #holdCompare { width: 38px; height: 38px; }
 body.hud-compact #hud #holdCompare .hold-ico { width: 14px; height: 14px; }
 body.hud-compact .hud-rail { padding: 7px 5px; }
