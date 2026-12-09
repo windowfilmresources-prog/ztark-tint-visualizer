@@ -25,6 +25,16 @@
     })();
   </script>
   <link rel="stylesheet" href="css/app.css?rel=87">
+  <!-- fetch the 3D engine in parallel instead of discovering it import by import -->
+  <link rel="modulepreload" href="vendor/three.module.js">
+  <link rel="modulepreload" href="vendor/addons/loaders/GLTFLoader.js">
+  <link rel="modulepreload" href="vendor/addons/utils/BufferGeometryUtils.js">
+  <link rel="modulepreload" href="vendor/addons/loaders/DRACOLoader.js">
+  <link rel="modulepreload" href="vendor/addons/controls/OrbitControls.js">
+  <link rel="modulepreload" href="vendor/addons/environments/RoomEnvironment.js">
+  <link rel="modulepreload" href="vendor/addons/loaders/RGBELoader.js">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
 <body>
   <header>
@@ -225,16 +235,16 @@
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
   </script>
-  <script type="module" src="js/viewer3d.js?rel=87"></script>
+  <script type="module" src="js/viewer3d.js?rel=88"></script>
   <script src="js/vehicles.js?rel=62"></script>
   <script src="js/photocars.js?rel=62"></script>
   <script src="js/tintlaws.js?rel=62"></script>
   <script src="js/buildings.js?rel=65"></script>
   <script src="js/photoviz.js?rel=65"></script>
   <script src="js/bsavings.js?rel=68"></script>
-  <script src="js/brands.js?rel=70"></script>
+  <script src="js/brands.js?rel=71"></script>
   <script src="js/intro.js?rel=78"></script>
   <script src="js/savings.js?rel=63"></script>
-  <script src="js/app.js?rel=88"></script>
+  <script src="js/app.js?rel=89"></script>
 </body>
 </html>

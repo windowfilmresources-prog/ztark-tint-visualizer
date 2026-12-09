@@ -132,7 +132,7 @@
     usState: "",
     comparing: false,
     space: "vehicles",               // vehicles | residential | commercial
-    env: "gray",                     // 3D studio environment (viewer3d ENVIRONMENTS)
+    env: BRAND.defaultEnv || "gray", // 3D studio environment (viewer3d ENVIRONMENTS); brands may pick their own
     mode: "tint",                    // tint | ppf (paint protection film — vehicles, 3D, brands with a PPF line)
     ppf: { film: 0, coverage: "front" },
     b: {                             // per-space architectural film selection
@@ -346,6 +346,7 @@
                                             // to a building while we were queued
         const el = document.getElementById("viewer3d");
         if (!el) return;
+        if (S.env) window.VIEWER3D.setEnvironment(S.env); // before mount: the first frame is already the right studio
         window.VIEWER3D.mount(el);
         if (wantReveal && !bootedOnce && window.VIEWER3D.armReveal) {
           window.VIEWER3D.armReveal();
@@ -374,6 +375,7 @@
         // shader compiles) until it dismisses; meanwhile warm the model bytes —
         // a plain fetch costs network only and makes the real load near-instant
         const warm = () => {
+          if (S.space !== "vehicles") return; // Hüper/Edge open on buildings: don't fetch a car nobody sees
           const f = window.VIEWER3D && window.VIEWER3D.fleet && window.VIEWER3D.fleet[0];
           if (f && f.urls) fetch(f.urls[0]).catch(() => {});
         };
@@ -794,6 +796,12 @@
           renderStageTools();
         }));
       refocusEnv();
+      if (!document.documentElement.dataset.envWarm) { // fetch the other backgrounds only once someone heads for the picker
+        document.documentElement.dataset.envWarm = "1";
+        const warmEnv = () => { if (window.VIEWER3D && window.VIEWER3D.preloadEnvironments) window.VIEWER3D.preloadEnvironments(); };
+        document.addEventListener("pointerover", (e) => { if (e.target.closest && e.target.closest("#envTabs, .hud-studio")) warmEnv(); });
+        document.addEventListener("focusin", (e) => { if (e.target.closest && e.target.closest("#envTabs, .hud-studio")) warmEnv(); });
+      }
     }
     if (hudOn) hudDecor();
   }

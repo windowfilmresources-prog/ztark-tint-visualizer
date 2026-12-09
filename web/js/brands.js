@@ -104,6 +104,7 @@ window.BRANDS = {
       sub: "Preview every Autobahn film on your vehicle, shade by shade — then take your pick to an authorized dealer.",
     },
     defaultPaint: "#1a1c1f",
+    defaultEnv: "graphite", // the dark studio: a black-and-red brand page shouldn't open on a light-gray box
     plate: { bg: "#0c0c0d", fg: "#ffffff", border: "#c40000", logo: "assets/plate-autobahn.png", text: "AUTOBAHN", sub: "NO LIMITS", font: "'Orbitron',sans-serif" },
     // official lockup (autobahnwindowfilms.com) split into registered layers so
     // the stripes can drive in on their own — see intro.js PARTS

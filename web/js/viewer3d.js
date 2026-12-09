@@ -1625,6 +1625,7 @@ function loadCar(cfg) {
     });
     applyPaint(); // the picked colour + its finish carry over to the new body
     state.carReady = true;
+    invalidate(800);
     applyCabin(); // the new car's interior takes the current studio + tint light
     applyPPF();   // ...and its film edges are re-measured for this body
     setTimeout(preloadEnvironments, 1200); // warm all HDRIs so picker swaps don't stall
@@ -1703,6 +1704,7 @@ function loadCar(cfg) {
 
 // ---------------------------------------------------------------- mount / render
 function mount(container) {
+  dracoLoader().preload(); // decoder (wasm) downloads while the model does, not after it
   if (state.renderer) {
     container.appendChild(state.renderer.domElement);
     if (state.loadingEl) container.appendChild(state.loadingEl);
@@ -1848,15 +1850,26 @@ function mount(container) {
   // live refs, not the mount-time closure: building mode swaps state.camera
   // (ortho iso / interior), and a disabled OrbitControls must not keep driving
   // the camera back to its orbit position every frame
+  // Draw on demand: a still scene isn't redrawn 60x a second. A frame is drawn
+  // when the camera moves (incl. its damped glide), within a window after any
+  // API call / input / load (invalidate(ms) — covers the zone flash and PPF
+  // pulse, which animate on their own rAF), while the reveal or building grass
+  // animates, and at least once a second as a safety net.
   const loop = (t) => {
-    if (PERF_ON) (window.__FRAMES || (window.__FRAMES = [])).push(t);
     if (state.revealWarming) return; // hold the last dark frame while shaders compile
     if (state.revealTick) state.revealTick(t); // camera+lights update, then render, same frame
     if (state.grassTime) state.grassTime.value = (t % 1e6) / 1000; // wind sway clock
-    if (state.controls && state.controls.enabled) state.controls.update();
+    const moved = state.controls && state.controls.enabled ? state.controls.update() : false;
+    const now = performance.now();
+    if (!(moved || state.dirty || now < state.drawUntil || state.revealTick || state.grassTime || now - (state.lastDraw || 0) > 1000)) return;
+    if (PERF_ON) (window.__FRAMES || (window.__FRAMES = [])).push(t);
+    state.dirty = false; state.lastDraw = now;
     state.renderer.render(state.scene, state.camera);
   };
-  const applyRunning = () => renderer.setAnimationLoop(state.visible && state.intersecting ? loop : null);
+  const applyRunning = () => { invalidate(300); renderer.setAnimationLoop(state.visible && state.intersecting ? loop : null); };
+  ["pointerdown", "pointermove", "wheel", "touchstart", "touchmove", "keydown"].forEach((ev) =>
+    renderer.domElement.addEventListener(ev, () => invalidate(700), { passive: true }));
+  THREE.DefaultLoadingManager.onLoad = () => invalidate(500);
   applyRunning();
   // observe the CANVAS, not the container: the stage div is rebuilt on every
   // space switch and a detached target latches isIntersecting=false forever
@@ -2252,23 +2265,31 @@ function applyEnvironment(id) {
   if (state.renderer) { state.renderer.shadowMap.needsUpdate = true; state.renderer.render(state.scene, state.camera); }
 }
 
-// warm every environment's HDRI + PMREM once (idle, after the first car) so
-// picker swaps are instant instead of stalling on load + prefilter
-let _envPreloaded = false;
-function preloadEnvironments() {
-  if (_envPreloaded || !state.pmrem) return;
-  _envPreloaded = true;
+// warm the environments' PMREMs once (idle, after the first car) so picker
+// swaps are instant instead of stalling on prefilter. HDRIs that cost a
+// download (Open Sky, 1.6 MB) warm only when the visitor heads for the
+// background picker (app.js calls VIEWER3D.preloadEnvironments()).
+let _envPreloaded = false, _envNetPreloaded = false;
+function preloadEnvironments(withDownloads = false) {
+  if (!state.pmrem || (withDownloads ? _envNetPreloaded : _envPreloaded)) return;
+  if (withDownloads) _envNetPreloaded = true; else _envPreloaded = true;
   let i = 0;
   const next = () => {
     if (i >= ENVIRONMENTS.length) return;
     const e = ENVIRONMENTS[i++];
-    if (e.studio) { studioEnvMap(e); setTimeout(next, 120); return; } // no HDRI needed
+    if (e.studio) { if (!withDownloads) studioEnvMap(e); setTimeout(next, 120); return; } // no HDRI needed
+    if (!withDownloads) { next(); return; }
     loadHDRI(e.hdri, () => setTimeout(next, 120)); // stagger so we don't hitch
   };
   next();
 }
 
+function invalidate(ms = 0) {
+  state.dirty = true;
+  if (ms) state.drawUntil = Math.max(state.drawUntil || 0, performance.now() + ms);
+}
 function resize() {
+  invalidate(200);
   if (!state.renderer || !state.container) return;
   const w = state.container.clientWidth || 800;
   const h = state.container.clientHeight || Math.round(w * 9 / 16);
@@ -2364,6 +2385,7 @@ window.VIEWER3D = {
     } else if (state.envId !== id) applyEnvironment(id);
   },
   get carReady() { return state.carReady; },
+  preloadEnvironments() { preloadEnvironments(true); },
   // px the car is raised in frame (room for the on-render control dock)
   setViewShift(up, left) {
     if ((state.viewShift || 0) === (up || 0) && (state.viewShiftX || 0) === (left || 0)) return;
@@ -2672,4 +2694,12 @@ window.VIEWER3D = {
     };
   },
 };
+// any call that can change what's on screen keeps frames coming for a moment
+// (async loads, eased fades and pulses included); readers are harmless extras
+Object.keys(window.VIEWER3D).forEach((k) => {
+  const d = Object.getOwnPropertyDescriptor(window.VIEWER3D, k);
+  if (!d || typeof d.value !== "function" || k === "mount") return;
+  const f = d.value;
+  window.VIEWER3D[k] = function (...a) { const r = f.apply(this, a); invalidate(1500); return r; };
+});
 document.dispatchEvent(new Event("viewer3d-ready"));
