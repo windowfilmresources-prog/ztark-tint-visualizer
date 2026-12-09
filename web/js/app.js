@@ -33,6 +33,8 @@
     rear: "Rear sides",
     back: "Back window",
   };
+  // the on-car selector's narrow columns use one-word labels
+  const ZONE_SHORT = { all: "All", windshield: "Windshield", front: "Front", rear: "Rear", back: "Back" };
 
   // ---------- theme ----------
   const root = document.documentElement;
@@ -137,10 +139,20 @@
   const BCAT = (window.BUILDINGS && window.BUILDINGS.catalogs[brandId]) || null;
   const BSCENES = (window.BUILDINGS && window.BUILDINGS.scenes) || {};
 
+  // [name, colour, finish] — finish = viewer3d PAINT_FINISH (solid / metallic / classic)
   const PAINTS = [
-    ["White",  "#dfe2e5"], ["Silver", "#b7bcc2"], ["Gray", "#686d73"],
-    ["Black",  "#1a1c1f"], ["Red",    "#8e1c24"], ["Blue", "#24406e"],
+    ["White",  "#dfe2e5", "solid"], ["Silver", "#b7bcc2", "metallic"], ["Gray", "#686d73", "metallic"],
+    ["Black",  "#1a1c1f", "classic"], ["Red",  "#8e1c24", "solid"],    ["Blue", "#24406e", "metallic"],
   ];
+  // a brand default that isn't a swatch takes the finish of the nearest swatch
+  function paintFinish(hex) {
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = rgb(hex || "#000000");
+    let best = PAINTS[0], bd = Infinity;
+    PAINTS.forEach((p) => { const b = rgb(p[1]); const d = a.reduce((t, v, i) => t + (v - b[i]) ** 2, 0); if (d < bd) { bd = d; best = p; } });
+    return best[2];
+  }
+  const setViewerPaint = () => window.VIEWER3D.setPaint(S.paint, paintFinish(S.paint));
 
   function tintOpacity(vlt) {
     if (vlt == null) return 0.06;
@@ -341,7 +353,7 @@
           // listener so credit/tabs re-render
           document.dispatchEvent(new Event("viewer3d-car-loaded"));
         }
-        window.VIEWER3D.setPaint(S.paint);
+        setViewerPaint();
         wireStagePicking();
         applyTint();
       };
@@ -407,7 +419,7 @@
     if (fleet.length && !fleet.some((f) => f.id === S.vehicle)) S.vehicle = fleet[0].id;
     renderStageTools();
     renderSavings(); // body style follows the staged vehicle until manually chosen
-    window.VIEWER3D.setPaint(S.paint);
+    setViewerPaint();
     const cr = document.getElementById("modelCredit");
     if (cr) {
       const txt = window.VIEWER3D.credit || "";
@@ -534,8 +546,11 @@
     const hold = $("holdCompare");
     if (!hold || S.space !== "vehicles") return;
     const ppf = ppfOn();
-    hold.textContent = ppf ? "Hold: bare paint" : "Hold: factory glass";
+    const txt = ppf ? "Hold: bare paint" : "Hold: factory glass";
+    hold.innerHTML = '<svg class="hold-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z"/></svg>' +
+      `<span class="hold-txt">${txt}</span><span class="hold-short" aria-hidden="true">Before</span>`;
     hold.title = ppf ? "Press and hold to see the car without film" : "Press and hold to see factory glass";
+    hold.setAttribute("aria-label", txt);
   }
 
   function renderPPF() {
@@ -581,7 +596,8 @@
       ? "Color films change the look of every panel they cover." + (lowContrast ? " Pick a lighter paint color to see the contrast." : "")
       : film.finish === "matte"
         ? "Clear matte film turns the covered paint satin — same color, no shine. The highlight shows where it goes."
-        : "Clear film is invisible once installed — the highlight shows exactly what it covers. Hold “Bare paint” to compare.";
+        : "Clear film is invisible once installed — the highlight shows exactly what it covers. " +
+          (hudOn ? "Hold “Before” on the car to compare." : "Hold “Bare paint” to compare.");
     $("ppfSpecs").innerHTML = (film.specs || []).map(([v, l]) => specCell(v, l, "", ppfTipKey(v, l))).join("");
     $("ppfNote").textContent = film.note || "";
     renderHold();
@@ -750,7 +766,7 @@
         S.paint = s.dataset.c;
         renderStageTools();
         if (ppfOn()) renderPPF();
-        if (MODE_3D) { if (window.VIEWER3D) window.VIEWER3D.setPaint(S.paint); }
+        if (MODE_3D) { if (window.VIEWER3D) setViewerPaint(); }
         else if (!PHOTO_MODE) $("stage").querySelector("svg").style.setProperty("--paint", S.paint);
       }));
 
@@ -846,6 +862,19 @@
         renderShades(); renderSpecs(); applyTint();
       }));
     refocus();
+    fitShadeRow();
+  }
+  // on the render / in the phone sheet the chips sit in a grid: a single row
+  // when they fit the room, otherwise two even rows (Hüper Ceramic has 11)
+  function fitShadeRow() {
+    const el = $("shadeChips");
+    if (!el) return;
+    const n = el.children.length;
+    if (!hudOn || !n) { el.style.removeProperty("--cols"); return; }
+    const frameW = $("stageFrame").clientWidth;
+    const room = hudMode === "full" ? frameW - 150 - 26 : el.parentElement.clientWidth || frameW - 20;
+    const min = hudMode === "full" ? 46 : 34, gap = 4;
+    el.style.setProperty("--cols", n * min + (n - 1) * gap <= room ? n : Math.ceil(n / 2));
   }
 
   function renderBuildingShades() {
@@ -890,8 +919,8 @@
       const mini = z === "all"
         ? ""
         : `<span class="zone-mini">${shadeMini(S.shades[z])}</span>`;
-      return `<button class="zone-tab ${S.zoneMode === z ? "active" : ""}" aria-pressed="${S.zoneMode === z}" data-z="${z}">
-        <span>${label}</span>${mini}</button>`;
+      return `<button class="zone-tab ${S.zoneMode === z ? "active" : ""}" aria-pressed="${S.zoneMode === z}" data-z="${z}" aria-label="${label}">
+        <span class="zl-long">${label}</span><span class="zl-short" aria-hidden="true">${ZONE_SHORT[z] || label}</span>${mini}</button>`;
     }).join("");
     el.querySelectorAll("button").forEach((b) =>
       b.addEventListener("click", () => {
@@ -1332,7 +1361,7 @@
   const HUD_FULL_W = 620;
   const HUD_PARTS = [["vehTabs", "vehicles"], ["modeSwitch", "mode"], ["paints", "paints"], ["envTabs", "studio"],
     ["zoneBar", "zones"], ["shadeChips", "shades"], ["ppfCover", "cover"], ["holdCompare", "hold"]];
-  const SHEET_PARTS = new Set(["mode", "zones", "shades", "cover", "hold"]);
+  const SHEET_PARTS = new Set(["mode", "zones", "shades", "cover"]); // compare stays on the car, bottom-right
   const hudHome = new Map(); // element -> placeholder at its normal spot
   const hudNotePh = document.createComment("hud:ppfCoverNote");
   var hudOn = false;   // var: fitEmbed reads these before this block runs
@@ -1392,6 +1421,7 @@
     }
     if (hudOn) hudDecor();
     else if (window.VIEWER3D && window.VIEWER3D.setViewShift) window.VIEWER3D.setViewShift(0, 0);
+    fitShadeRow();
   }
   // keep the car clear of the controls: up for the dock, left for the side
   // column (and down a touch under the top pills on a compact stage)
@@ -1400,7 +1430,7 @@
     const cur = envs.find((e) => e.id === (S.env || (window.VIEWER3D && window.VIEWER3D.environment)));
     if ($("hudStudioDot")) $("hudStudioDot").style.background = (cur && cur.swatch) || "#ccc";
     if ($("hudStudioName")) $("hudStudioName").textContent = (cur && cur.name) || "";
-    if ($("hudStudioBtn")) $("hudStudioBtn").setAttribute("aria-label", "Studio: " + ((cur && cur.name) || "") + " — change");
+    if ($("hudStudioBtn")) $("hudStudioBtn").setAttribute("aria-label", "Background: " + ((cur && cur.name) || "") + " — change");
     const H = $("stageFrame").clientHeight, side = $("hud").querySelector(".hud-side");
     // (a compact stage frames the car smaller, so it already clears the rail)
     let up = -14, left = 0;

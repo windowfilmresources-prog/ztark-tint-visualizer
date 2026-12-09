@@ -24,7 +24,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/app.css?rel=82">
+  <link rel="stylesheet" href="css/app.css?rel=83">
 </head>
 <body>
   <header>
@@ -53,7 +53,7 @@
             <div class="hud-studio">
               <button type="button" class="hud-studio-btn glass" id="hudStudioBtn" aria-expanded="false" aria-haspopup="true">
                 <span class="hud-studio-dot" id="hudStudioDot" aria-hidden="true"></span>
-                <span class="hud-studio-txt"><span class="hud-studio-k">Studio</span><span class="hud-studio-name" id="hudStudioName"></span></span>
+                <span class="hud-studio-txt"><span class="hud-studio-k">Background</span><span class="hud-studio-name" id="hudStudioName"></span></span>
                 <svg class="hud-chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
               </button>
               <div class="hud-studio-menu glass" id="hudStudioMenu" hidden>
@@ -65,11 +65,11 @@
           <div class="hud-side">
             <div class="hud-rail glass" data-slot="paints" role="group" aria-label="Paint color"></div>
           </div>
+          <div class="hud-hold" data-slot="hold"></div>
           <div class="hud-dock glass">
             <div class="hud-dock-row" data-slot="zones"></div>
             <div class="hud-dock-row" data-slot="shades"></div>
             <div class="hud-dock-row" data-slot="cover"></div>
-            <div class="hud-dock-foot" data-slot="hold"></div>
           </div>
         </div>
       </div>
@@ -79,12 +79,11 @@
         <div data-sheet="zones"></div>
         <div data-sheet="shades"></div>
         <div data-sheet="cover"></div>
-        <div data-sheet="hold"></div>
       </div>
       <div class="stage-tools">
         <div class="group"><span class="group-label">Vehicle</span><span id="vehTabs" class="group"></span></div>
         <div class="group"><span class="group-label">Paint</span><span id="paints" class="group"></span></div>
-        <div class="group"><span class="group-label">Studio</span><span id="envTabs" class="group"></span></div>
+        <div class="group"><span class="group-label">Background</span><span id="envTabs" class="group"></span></div>
         <div class="group">
           <button id="holdCompare" class="toggle-btn" title="Press and hold to see factory glass">Hold: factory glass</button>
         </div>
@@ -226,7 +225,7 @@
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
   </script>
-  <script type="module" src="js/viewer3d.js?rel=86"></script>
+  <script type="module" src="js/viewer3d.js?rel=87"></script>
   <script src="js/vehicles.js?rel=62"></script>
   <script src="js/photocars.js?rel=62"></script>
   <script src="js/tintlaws.js?rel=62"></script>
@@ -236,6 +235,6 @@
   <script src="js/brands.js?rel=69"></script>
   <script src="js/intro.js?rel=78"></script>
   <script src="js/savings.js?rel=63"></script>
-  <script src="js/app.js?rel=84"></script>
+  <script src="js/app.js?rel=85"></script>
 </body>
 </html>

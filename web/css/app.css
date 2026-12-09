@@ -627,11 +627,15 @@ html.embed.embed-stack .mode-switch { position: static; box-shadow: none; margin
 .hud-dock {
   position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
   width: max-content; max-width: calc(100% - 150px);
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 10px 12px 9px; border-radius: 16px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 7px;
+  padding: 8px 10px; border-radius: 16px;
 }
-.hud-dock-row, .hud-dock-foot { max-width: 100%; }
-.hud-dock-row:empty, .hud-dock-foot:empty { display: none; }
+.hud-dock-row { max-width: 100%; }
+.hud-dock-row:empty { display: none; }
+/* compare (hold for factory glass / bare paint): a round button in the car's
+   bottom-right corner, centred under the paint rail, out of the selector */
+.hud-hold { position: absolute; right: 9px; bottom: 24px; z-index: 2; }
+.hud-hold:empty { display: none; }
 /* the dock / sheet shows what the current mode is about */
 body:not(.mode-ppf) [data-slot="cover"], body:not(.mode-ppf) [data-sheet="cover"],
 body.mode-ppf [data-slot="zones"], body.mode-ppf [data-slot="shades"],
@@ -663,15 +667,23 @@ body.mode-ppf [data-sheet="zones"], body.mode-ppf [data-sheet="shades"] { displa
 #hud #envTabs .veh-btn { border: 0; text-align: left; padding: 7px 10px; font-size: 12.5px; border-radius: 8px; }
 #hud #envTabs .veh-btn:hover { background: rgba(127, 127, 127, .16); }
 #hud #envTabs .veh-btn.active { background: var(--accent); color: var(--accent-text, #fff); }
-:is(#hud, #hudSheet) .zone-bar { display: flex; gap: 3px; margin: 0; }
+/* windows: five even columns, one-word name over its shade, so the row
+   always fits the selector instead of running off its edge */
+:is(#hud, #hudSheet) .zone-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin: 0; }
 :is(#hud, #hudSheet) .zone-tab {
-  flex-direction: row; align-items: baseline; gap: 6px; padding: 5px 11px; font-size: 11.5px;
-  border-radius: 999px; border: 1px solid transparent; white-space: nowrap; flex: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px 4px 4px; font-size: 11px; line-height: 1.15;
+  border-radius: 10px; border: 1px solid transparent; white-space: nowrap; min-width: 0;
 }
+.zone-tab .zl-short { display: none; }
+:is(#hud, #hudSheet) .zone-tab .zl-long { display: none; }
+:is(#hud, #hudSheet) .zone-tab .zl-short { display: inline; }
+#hud .zone-tab { min-width: 64px; }
 :is(#hud, #hudSheet) .zone-tab:hover { border-color: var(--hud-line, rgba(255, 255, 255, .25)); }
 :is(#hud, #hudSheet) .zone-mini { font-size: 11px; }
-:is(#hud, #hudSheet) .shade-chips { flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-:is(#hud, #hudSheet) .shade-chip { width: 46px; flex: none; padding: 4px 0 3px; border-radius: 10px; border: 1px solid transparent; }
+/* shades: an even grid — one row when it fits, else two (app.js fitShadeRow sets --cols) */
+:is(#hud, #hudSheet) .shade-chips { display: grid; grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr)); gap: 4px; }
+:is(#hud, #hudSheet) .shade-chip { width: auto; min-width: 0; padding: 4px 0 3px; border-radius: 10px; border: 1px solid transparent; }
+#hud .shade-chip { min-width: 44px; }
 :is(#hud, #hudSheet) .shade-chip .dot { width: 24px; height: 24px; margin-bottom: 3px; border-color: rgba(255, 255, 255, .3); }
 :is(#hud, #hudSheet) .shade-chip .pct { font-size: 11.5px; }
 :is(#hud, #hudSheet) .shade-chip .sub { display: none; }
@@ -681,11 +693,24 @@ body.mode-ppf [data-sheet="zones"], body.mode-ppf [data-sheet="shades"] { displa
 :is(#hud, #hudSheet) .ppf-cover button { padding: 7px 13px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; flex: none; }
 :is(#hud, #hudSheet) .ppf-cover button span { display: none; }
 :is(#hud, #hudSheet) .ppf-cover button b { font-size: 11.5px; font-weight: 600; }
-:is(#hud, #hudSheet) #holdCompare {
-  font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 10px;
-  border: 0; color: var(--hud-muted, rgba(242, 243, 245, .6)); background: transparent;
+#holdCompare .hold-ico, #holdCompare .hold-short { display: none; }
+#hud #holdCompare {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: var(--hud-bg, rgba(16, 17, 19, .66)); color: var(--hud-text, #f2f3f5);
+  border: 1px solid var(--hud-line, rgba(255, 255, 255, .14));
+  -webkit-backdrop-filter: blur(14px) saturate(1.25); backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, .55);
+  font-size: 7.5px; letter-spacing: .1em; text-transform: uppercase; line-height: 1;
 }
-:is(#hud, #hudSheet) #holdCompare:hover, :is(#hud, #hudSheet) #holdCompare:active { color: var(--hud-text, #f2f3f5); }
+#hud #holdCompare .hold-ico { display: block; width: 16px; height: 16px; }
+#hud #holdCompare .hold-ico circle { fill: none; stroke: currentColor; stroke-width: 1.6; }
+#hud #holdCompare .hold-ico path { fill: currentColor; }
+#hud #holdCompare .hold-short { display: block; }
+#hud #holdCompare .hold-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#hud #holdCompare:hover { border-color: var(--accent); }
+#hud #holdCompare:active { background: var(--accent); border-color: var(--accent); color: var(--accent-text, #fff); }
+#hud #holdCompare:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* the stage's own chrome makes room: the model credit drops below the dock,
    the drag hint and shade badge go (the controls on the car say it all) */
@@ -705,8 +730,12 @@ body.hud-compact .hud-tl { top: 10px; left: 10px; right: 10px; max-width: none; 
 body.hud-compact .hud-top { padding: 3px; }
 body.hud-compact .hud-studio-btn { height: 34px; padding: 0 10px 0 8px; gap: 7px; }
 body.hud-compact .hud-studio-menu { left: auto; right: 0; }
-body.hud-compact #hud #vehTabs .veh-btn { padding: 5px 12px; font-size: 11.5px; }
+body.hud-compact #hud #vehTabs .veh-btn { padding: 5px 10px; font-size: 11.5px; }
+body.hud-compact .hud-tl { gap: 6px; }
 body.hud-compact .hud-side { right: 10px; }
+body.hud-compact .hud-hold { right: 8px; bottom: 12px; }
+body.hud-compact #hud #holdCompare { width: 38px; height: 38px; }
+body.hud-compact #hud #holdCompare .hold-ico { width: 14px; height: 14px; }
 body.hud-compact .hud-rail { padding: 7px 5px; }
 body.hud-compact #hud #paints { gap: 6px; }
 body.hud-compact #hud .swatch { width: 20px; height: 20px; }
@@ -719,19 +748,17 @@ body.hud-compact .stage .photo-credit { font-size: 9px; }
 .hud-sheet > div:empty, .hud-sheet > div:has(> [hidden]) { display: none; }
 #hudSheet .mode-switch { position: static; margin: 0; box-shadow: none; border-radius: 999px; }
 #hudSheet .mode-switch button { padding: 9px 8px; font-size: 11.5px; color: var(--hud-text, #f2f3f5); }
-/* rows scroll sideways under the thumb instead of wrapping */
-#hudSheet .zone-bar, #hudSheet .shade-chips, #hudSheet .ppf-cover {
+/* coverage packages scroll sideways under the thumb; windows and shades fit the width */
+#hudSheet .ppf-cover {
   overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
   scroll-snap-type: x proximity; padding-bottom: 1px;
 }
-#hudSheet .zone-bar::-webkit-scrollbar, #hudSheet .shade-chips::-webkit-scrollbar, #hudSheet .ppf-cover::-webkit-scrollbar { display: none; }
-#hudSheet .zone-tab { padding: 8px 12px; font-size: 12px; scroll-snap-align: start; }
-#hudSheet .shade-chip { width: 52px; padding: 6px 0 5px; scroll-snap-align: start; }
-#hudSheet .shade-chip .dot { width: 28px; height: 28px; }
-#hudSheet .shade-chip .pct { font-size: 12.5px; }
+#hudSheet .ppf-cover::-webkit-scrollbar { display: none; }
+#hudSheet .zone-tab { padding: 7px 2px 6px; font-size: 11.5px; }
+#hudSheet .shade-chip { padding: 6px 0 5px; }
+#hudSheet .shade-chip .dot { width: 26px; height: 26px; }
+#hudSheet .shade-chip .pct { font-size: 12px; }
 #hudSheet .ppf-cover button { padding: 9px 14px; scroll-snap-align: start; }
-#hudSheet [data-sheet="hold"] { display: flex; justify-content: center; }
-#hudSheet #holdCompare { padding: 6px 12px; }
 
 /* phones: less page chrome above the tool */
 @media (max-width: 560px) {

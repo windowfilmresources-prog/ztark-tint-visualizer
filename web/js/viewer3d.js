@@ -75,7 +75,7 @@ const DEFAULT_FLEET = [
   {
     id: "sports",
     label: "Sports",
-    urls: ["assets/models/corvette/car.glb?v=2"],
+    urls: ["assets/models/corvette/car.glb?v=3"],
     mats: { Rim_Alloy: "alloy" },
     cabin: ["Interior"],
     credit: "Vehicle 3D model © Martin Trafas · CC BY 4.0 · modified",
@@ -84,7 +84,8 @@ const DEFAULT_FLEET = [
   {
     id: "truck",
     label: "Truck",
-    urls: ["assets/models/truck/truck.glb?v=4"], // bump ?v= when the model file changes
+    urls: ["assets/models/truck/truck.glb?v=5"], // bump ?v= when the model file changes
+    mats: { Rim_Alloy: "alloy", Brake_Rotor: "rotor", Brake_Caliper: "caliperDark" },
     cabin: ["Color_M08"], // seats, dash, wheel
     credit: "Vehicle 3D model © David_Holiday · CC BY 4.0 · modified",
     creditUrl: "https://sketchfab.com/3d-models/2018-ford-f-150-lariat-super-crew-014ebfab735341248431da3d6447bbb5",
@@ -112,7 +113,7 @@ const HIDDEN_CARS = {
     id: "supra",
     label: "Supra",
     soft: true,
-    urls: ["assets/models/supra/supra.glb?v=2"],
+    urls: ["assets/models/supra/supra.glb?v=3"],
     mats: { Rim_Alloy: "alloy", Trim_Gloss: "pianoBlack" },
     // long hood and broad haunches face the top softbox square-on: at the
     // fleet's settings the paint floods with white sheen and reads washed out.
@@ -1068,6 +1069,28 @@ function adoptPaint(root, src) {
   return m;
 }
 
+// Paint finishes, per swatch. A solid colour is pigment under a clear coat:
+// the base has no sheen of its own (specularIntensity 0), so the colour stays
+// deep and the clear coat alone carries the reflections — a satin sheen on the
+// base read as a milky veil over reds and blues. Metallics reflect through the
+// colour (metalness tints the reflection) for the flop of real metallic paint.
+// "classic" is the original lightly-metallic setup, kept for black.
+const PAINT_FINISH = {
+  solid:    { metalness: 0,    roughness: 0.5,  specularIntensity: 0 },
+  metallic: { metalness: 0.65, roughness: 0.38, specularIntensity: 0 },
+  classic:  { metalness: 0.3,  roughness: 0.44, specularIntensity: 1 },
+};
+function applyPaint() {
+  const p = state.paint;
+  if (!p) return;
+  const f = PAINT_FINISH[p.finish] || PAINT_FINISH.classic;
+  state.bodyMats.forEach((m) => {
+    m.color.set(p.hex);
+    Object.assign(m, f);
+    if (state.carPaint) Object.assign(m, state.carPaint); // per-car tuning wins
+  });
+}
+
 // Finishes the models get wrong. Untextured tyres are near-black satin
 // rubber (mid-gray reads as plastic), chrome is a true mirror, painted alloy
 // wheels carry a clear coat, Shadow Line trim is piano black. Textured parts
@@ -1077,6 +1100,10 @@ const FINISH = {
   chrome: { color: 0xeef0f3, metalness: 1, roughness: 0.04, envMapIntensity: 1 },
   alloy: { physical: true, color: 0xcfd2d7, metalness: 1, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04 },
   pianoBlack: { physical: true, color: 0x0a0b0c, metalness: 0, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 },
+  // brakes split out of the truck's chrome wheel (modeling/wheel_ao.py): a
+  // machined iron disc and a black caliper read as separate parts behind the spokes
+  rotor: { color: 0x75787c, metalness: 0.85, roughness: 0.42, envMapIntensity: 0.8 },
+  caliperDark: { color: 0x1c1d20, metalness: 0.15, roughness: 0.5 },
 };
 function applyFinish(root, src, key) {
   const f = FINISH[key];
@@ -1087,6 +1114,7 @@ function applyFinish(root, src, key) {
     m.name = src.name;
     if (src.normalMap) { m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); }
     if (src.aoMap) m.aoMap = src.aoMap;
+    m.vertexColors = src.vertexColors; // baked wheel occlusion (COLOR_0)
     m.side = src.side;
     root.traverse((o) => {
       if (!o.isMesh) return;
@@ -1593,8 +1621,9 @@ function loadCar(cfg) {
     state.renderer.shadowMap.needsUpdate = true; // new shadow caster in the scene
     Object.assign(state, {
       carRoot: root, bodyMats: prep.bodyMats, cabinMats: prep.cabinMats || [], ppfFrame: prep.ppfFrame || null,
-      zoneMats: prep.zoneMats, zoneMeshes: prep.zoneMeshes,
+      zoneMats: prep.zoneMats, zoneMeshes: prep.zoneMeshes, carPaint: (cfg && cfg.paint) || null,
     });
+    applyPaint(); // the picked colour + its finish carry over to the new body
     state.carReady = true;
     applyCabin(); // the new car's interior takes the current studio + tint light
     applyPPF();   // ...and its film edges are re-measured for this body
@@ -2345,7 +2374,7 @@ window.VIEWER3D = {
     const cfg = typeof idOrCfg === "string" ? (FLEET.find((f) => f.id === idOrCfg) || HIDDEN_CARS[idOrCfg]) : idOrCfg;
     if (cfg) loadCar(cfg);
   },
-  setPaint(hex) { state.bodyMats.forEach((m) => m.color.set(hex)); },
+  setPaint(hex, finish) { state.paint = { hex, finish }; applyPaint(); },
   // Paint protection film: null = bare paint, else
   // { coverage: partial|front|track|vehicle|accents, finish: gloss|matte|blak|matteblak|gunmetal|carbon, accent }
   setPPF(cfg, quiet) {
@@ -2619,6 +2648,12 @@ window.VIEWER3D = {
       });
     });
     return [...out.values()];
+  },
+  // QA: live material / lighting experiments (fn gets the internals, then re-render)
+  debugTune(fn) {
+    const r = fn({ state, THREE, FINISH, ENVIRONMENTS, studioEnvMap, studioCache: _studioEnv });
+    if (state.renderer) { state.renderer.shadowMap.needsUpdate = true; state.renderer.render(state.scene, state.camera); }
+    return r;
   },
   debugMats() {
     const out = [];
