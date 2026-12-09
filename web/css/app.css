@@ -781,3 +781,95 @@ body.hud-compact .stage .photo-credit { font-size: 9px; }
   .stage-wrap { padding: 8px; }
   .card { padding: 16px; }
 }
+
+/* ---------- Autobahn: autobahnwindowfilms.com (2026 redesign) ----------
+   The site's own language: night-black (#050505) with #0b0b0b panels and
+   white hairlines, #C40000, Orbitron 800-900 uppercase for display (a second
+   line in outline type), Open Sans 700 labels at .34em with a leading red
+   rule, pill buttons (ghost = 30% white border), numbers set like its proof
+   strip (Orbitron, red unit, hairline grid). */
+html.brand-autobahn { --ab-red: #c40000; --ab-hair: rgba(255, 255, 255, .14); --ab-dim: rgba(255, 255, 255, .64); --ab-night: #050505; }
+html.brand-autobahn ::selection { background: var(--ab-red); color: #fff; }
+
+/* header + hero (standalone page; a framed tool hides both) */
+html.brand-autobahn header { border-bottom: 1px solid var(--ab-hair); padding: 18px clamp(16px, 4vw, 56px); }
+html.brand-autobahn header .logo-text { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 22px; letter-spacing: .04em; }
+header .logo-text sup { font-size: 9px; letter-spacing: 0; opacity: .7; vertical-align: super; margin-left: 1px; }
+html.brand-autobahn header .page-title { font-family: 'Open Sans', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .14em; color: var(--ab-dim); opacity: 1; }
+html.brand-autobahn .hero { border-bottom: 1px solid var(--ab-hair); }
+html.brand-autobahn .hero-inner { padding: clamp(40px, 6vw, 84px) clamp(16px, 4vw, 56px) clamp(34px, 5vw, 64px); max-width: 1452px; }
+html.brand-autobahn .eyebrow { display: flex; align-items: center; gap: 14px; font-family: 'Open Sans', sans-serif; letter-spacing: .34em; margin-bottom: 22px; }
+html.brand-autobahn .eyebrow::before { content: ""; width: 46px; height: 1px; background: var(--ab-red); opacity: .8; flex: none; }
+html.brand-autobahn .hero h1 { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: clamp(40px, 7vw, 96px); line-height: .98; letter-spacing: .01em; text-transform: uppercase; }
+html.brand-autobahn .hero h1 .outline { color: transparent; -webkit-text-stroke: 2px rgba(255, 255, 255, .85); }
+html.brand-autobahn .hero-sub { font-size: clamp(15px, 1.3vw, 18px); line-height: 1.65; max-width: 46ch; margin-top: 22px; }
+
+/* cards: the site's panels — near-square, hairline edge; label = red rule + spaced caps */
+html.brand-autobahn .card { border-radius: 2px; }
+html.brand-autobahn .card h2 {
+  display: flex; align-items: center; gap: 12px;
+  font-family: 'Open Sans', sans-serif; font-size: 11.5px; font-weight: 700; letter-spacing: .34em;
+}
+html.brand-autobahn .card h2::before { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .8; flex: none; }
+
+/* buttons: pills, Open Sans 700 caps; ghost = 30% white border, active = red */
+html.brand-autobahn :is(.series-tab, .veh-btn, .toggle-btn) {
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, .3);
+  font-family: 'Open Sans', sans-serif; font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  padding: 10px 18px; transition: border-color .25s, background .25s, color .25s, box-shadow .25s;
+}
+html.brand-autobahn :is(.series-tab, .veh-btn, .toggle-btn):hover { border-color: var(--ab-red); background: rgba(196, 0, 0, .18); }
+html.brand-autobahn :is(.series-tab, .veh-btn, .toggle-btn).active { background: var(--ab-red); border-color: var(--ab-red); color: #fff; box-shadow: 0 8px 26px -10px rgba(196, 0, 0, .7); }
+html.brand-autobahn .series-tech { border-color: rgba(196, 0, 0, .55); letter-spacing: .2em; font-size: 10px; padding: 4px 11px; }
+html.brand-autobahn .series-desc { color: var(--ab-dim); font-size: 13px; line-height: 1.6; }
+
+html.brand-autobahn .mode-switch { border-radius: 999px; border: 1px solid rgba(255, 255, 255, .3); background: transparent; }
+html.brand-autobahn .mode-switch button { font-family: 'Open Sans', sans-serif; font-weight: 700; font-size: 11.5px; letter-spacing: .14em; }
+html.brand-autobahn .mode-switch button.active { background: var(--ab-red); }
+
+html.brand-autobahn :is(.zone-tab, .shade-chip, .ppf-cover button) { border-width: 1px; border-color: var(--ab-hair); }
+html.brand-autobahn .zone-tab.active, html.brand-autobahn .ppf-cover button.active { background: var(--ab-red); border-color: var(--ab-red); }
+html.brand-autobahn .shade-chip.active { border-color: var(--ab-red); box-shadow: 0 0 0 1px var(--ab-red); }
+html.brand-autobahn .shade-chip .pct { font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 11.5px; letter-spacing: .02em; }
+
+/* numbers set like the site's proof strip: Orbitron, red unit, cells on a hairline grid */
+html.brand-autobahn .specs { gap: 1px; background: var(--ab-hair); border: 1px solid var(--ab-hair); }
+html.brand-autobahn .spec { border: 0; border-radius: 0; background: var(--ab-night); padding: 16px 16px 14px; gap: 7px; }
+html.brand-autobahn .spec.has-tip { padding-right: 30px; }
+html.brand-autobahn .spec.has-tip:hover, html.brand-autobahn .spec.has-tip:focus-visible { background: #120404; }
+html.brand-autobahn .spec .val { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 26px; color: #fff; }
+html.brand-autobahn .spec .val.txt { font-size: 14px; line-height: 1.25; }
+html.brand-autobahn .spec .val .u { color: var(--ab-red); opacity: 1; font-size: .55em; }
+html.brand-autobahn .spec .meter { height: 2px; border-radius: 0; background: rgba(255, 255, 255, .1); }
+html.brand-autobahn .spec .meter i { background: var(--ab-red); }
+html.brand-autobahn .spec .lbl { font-size: 12.5px; }
+html.brand-autobahn .spec .abbr { letter-spacing: .2em; color: var(--ab-dim); }
+html.brand-autobahn .spec .i { top: 12px; right: 11px; }
+
+html.brand-autobahn .sv-num { font-family: 'Orbitron', sans-serif; font-weight: 800; color: #fff; }
+html.brand-autobahn .sv-num small { color: var(--ab-red); opacity: 1; }
+html.brand-autobahn .sv-stats { gap: 1px; background: var(--ab-hair); border: 1px solid var(--ab-hair); }
+html.brand-autobahn .sv-stat { border: 0; border-radius: 0; background: var(--ab-night); }
+html.brand-autobahn .sv-stat b { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 19px; color: #fff; }
+html.brand-autobahn .sv-stat span { letter-spacing: .04em; }
+html.brand-autobahn .sv-adjust { border-color: var(--ab-hair); border-radius: 2px; }
+html.brand-autobahn .sv-edit { letter-spacing: .16em; }
+
+html.brand-autobahn .law-select { border: 1px solid var(--ab-hair); border-radius: 2px; background: var(--ab-night); }
+html.brand-autobahn .law-select:focus-visible { outline: 2px solid var(--ab-red); outline-offset: 1px; }
+html.brand-autobahn .law-row { border-color: var(--ab-hair); border-radius: 2px; background: var(--ab-night); }
+html.brand-autobahn .law-badge { border-radius: 999px; letter-spacing: .14em; font-weight: 700; }
+html.brand-autobahn .law-badge.ok { background: rgba(46, 160, 67, .16); color: #6fdc84; }
+html.brand-autobahn .law-badge.bad { background: rgba(196, 0, 0, .2); color: #ff6a6a; }
+html.brand-autobahn .law-badge.info { background: rgba(255, 255, 255, .08); color: var(--ab-dim); }
+html.brand-autobahn footer { color: rgba(255, 255, 255, .46); }
+
+/* on-render controls (glass colours come from the panel tokens, app.js hudTheme) */
+html.brand-autobahn :is(#hud, #hudSheet) .shade-chip .pct { font-size: 10.5px; }
+html.brand-autobahn #hud .hud-studio-k, html.brand-autobahn #hud #holdCompare .hold-short { font-family: 'Open Sans', sans-serif; font-weight: 700; }
+html.brand-autobahn #hud #vehTabs .veh-btn { font-size: 10.5px; letter-spacing: .12em; padding: 7px 13px; }
+html.brand-autobahn body.hud-compact #hud #vehTabs .veh-btn { font-size: 10px; letter-spacing: .1em; padding: 6px 10px; }
+@media (max-width: 400px) {
+  html.brand-autobahn body.hud-compact #hud #vehTabs .veh-btn { letter-spacing: .06em; padding: 6px 8px; }
+  html.brand-autobahn .mode-switch button { letter-spacing: .07em; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+}

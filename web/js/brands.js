@@ -76,36 +76,38 @@ window.BRANDS = {
     ],
   },
 
-  // ── AUTOBAHN — autobahnwindowfilms.com: black heroes, crimson square CTAs, "NO LIMITS"
+  // ── AUTOBAHN — autobahnwindowfilms.com (2026 redesign): night-black, #C40000,
+  // Orbitron display type with outline lines, Open Sans, pill buttons, hairlines.
+  // Tokens copied from the site's own stylesheet; app.css "html.brand-autobahn".
   autobahn: {
     name: "Autobahn",
-    logoImg: null, // site has no clean wordmark image; white lowercase text matches the brand
+    logoImg: null, // white Orbitron wordmark, as the site's nav
     logoText: "autobahn™",
     pageTitle: "Film Simulator",
-    fontLinks: ["https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Cairo:wght@600;700&family=Open+Sans:wght@400;500;600&display=swap"],
+    fontLinks: ["https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800;900&family=Open+Sans:wght@400;600;700&display=swap"],
     theme: {
-      "--accent": "#9b000e", "--accent-text": "#ffffff",
-      "--header-bg": "#262626", "--header-text": "#ffffff", "--logo-color": "#ffffff",
-      "--page-bg": "#000000", "--panel-bg": "#151515", "--panel-text": "#e8e8e8",
-      "--muted": "#8f8f8f", "--line": "#333333",
-      "--heading-font": "'Cairo',sans-serif", "--display-font": "'Orbitron','Cairo',sans-serif",
+      "--accent": "#c40000", "--accent-text": "#ffffff",
+      "--header-bg": "#050505", "--header-text": "#ffffff", "--logo-color": "#ffffff",
+      "--page-bg": "#050505", "--panel-bg": "#0b0b0b", "--panel-text": "#f0f0f0",
+      "--muted": "#a3a3a3", "--line": "#2b2b2b",
+      "--heading-font": "'Open Sans',Arial,sans-serif", "--display-font": "'Orbitron','Open Sans',sans-serif",
       "--body-font": "'Open Sans',Arial,sans-serif",
-      "--radius": "6px", "--chip-radius": "0px", "--btn-radius": "0px", "--nav-transform": "uppercase",
+      "--radius": "2px", "--chip-radius": "2px", "--btn-radius": "999px", "--nav-transform": "uppercase",
       "--stage-day": "radial-gradient(ellipse 120% 90% at 50% 18%, #26282b 0%, #121314 55%, #050506 100%)",
       "--stage-night": "radial-gradient(ellipse 120% 90% at 50% 18%, #16191f 0%, #0a0c10 55%, #030405 100%)",
-      "--hero-bg": "#000000", "--hero-text": "#ffffff", "--hero-sub": "#9a9a9a", "--eyebrow": "#d20511",
-      "--card-shadow": "none", "--card-border": "#2c2c2c",
+      "--hero-bg": "#050505", "--hero-text": "#ffffff", "--hero-sub": "rgba(255,255,255,.64)", "--eyebrow": "#c40000",
+      "--card-shadow": "none", "--card-border": "rgba(255,255,255,.08)",
     },
     hero: {
-      eyebrow: "Since 2011 · Quality Guaranteed",
-      title: "No Limits",
-      sub: "Preview every Autobahn film on your vehicle. Pick your shade. Own the road.",
+      eyebrow: "The simulator — see it before you tint it",
+      title: "Pick your|Shade.",
+      sub: "Preview every Autobahn film on your vehicle, shade by shade — then take your pick to an authorized dealer.",
     },
     defaultPaint: "#1a1c1f",
-    plate: { bg: "#0c0c0d", fg: "#ffffff", border: "#a91e22", logo: "assets/plate-autobahn.png", text: "AUTOBAHN", sub: "NO LIMITS", font: "'Orbitron',sans-serif" },
+    plate: { bg: "#0c0c0d", fg: "#ffffff", border: "#c40000", logo: "assets/plate-autobahn.png", text: "AUTOBAHN", sub: "NO LIMITS", font: "'Orbitron',sans-serif" },
     // official lockup (autobahnwindowfilms.com) split into registered layers so
     // the stripes can drive in on their own — see intro.js PARTS
-    intro: { pull: "forward", logo: "assets/intro-ab-lockup.png", parts: "autobahn", speed: true, kicker: "NO LIMITS", sub: "SINCE 2011", rule: false, bg: "#0a0a0b", accent: "#a91e22", font: "'Orbitron',sans-serif" },
+    intro: { pull: "forward", logo: "assets/intro-ab-lockup.png", parts: "autobahn", speed: true, kicker: "NO LIMITS", sub: "SINCE 2011", rule: false, bg: "#050505", accent: "#c40000", font: "'Orbitron',sans-serif" },
     // Paint protection film (PPF simulator). Body films only — the line also has
     // Geist (windshield), Smök (lights) and Incognito Marine. Copy and figures
     // from autobahnwindowfilms.com product pages; `finish` keys viewer3d PPF_FINISH.

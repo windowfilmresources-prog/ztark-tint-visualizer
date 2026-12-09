@@ -11,6 +11,7 @@
   const qs = new URLSearchParams(location.search);
   const brandId = (qs.get("brand") || "huper").toLowerCase();
   const BRAND = window.BRANDS[brandId] || window.BRANDS.huper;
+  document.documentElement.classList.add("brand-" + (window.BRANDS[brandId] ? brandId : "huper")); // brand-specific CSS
 
   // engagement beacons → the locators /track collector (same origin in prod).
   // Fire-and-forget: staging/static hosts have no collector and that's fine.
@@ -93,12 +94,17 @@
   if (BRAND.logoImg) {
     logoEl.innerHTML = `<img class="logo" src="${BRAND.logoImg}" alt="${BRAND.name}">`;
   } else {
-    logoEl.innerHTML = `<span class="logo-text">${BRAND.logoText || BRAND.name}</span>`;
+    logoEl.innerHTML = `<span class="logo-text">${(BRAND.logoText || BRAND.name).replace("™", "<sup>™</sup>")}</span>`;
   }
   document.getElementById("pageTitle").textContent = BRAND.pageTitle || "Tint Visualizer";
   const hero = BRAND.hero || {};
   document.getElementById("heroEyebrow").textContent = hero.eyebrow || "";
-  document.getElementById("heroTitle").textContent = hero.title || "";
+  // "Pick your|Shade." — the part after | is set in outline type (brands that use it)
+  (function heroTitle() {
+    const el = document.getElementById("heroTitle"), [solid, outline] = (hero.title || "").split("|");
+    el.textContent = solid;
+    if (outline) { const o = document.createElement("span"); o.className = "outline"; o.textContent = outline; el.append(" ", o); }
+  })();
   document.getElementById("heroSub").textContent = hero.sub || "";
   // (the Find-a-Dealer card was removed from the page; brand pages carry their own)
   if (document.getElementById("ctaTagline")) document.getElementById("ctaTagline").textContent = BRAND.ctaTagline || "";
@@ -1326,8 +1332,26 @@
   // taking whatever height the controls leave free (between a 16:9-ish band
   // and a cap, so a 1650px frame doesn't turn into a 1600px-tall car), pinned
   // to the top of the frame when the content has to scroll past it.
+  // Auto-height: the tool tells the page around it how tall it is
+  // ({type: "ztark-tint:height", height}). A brand page that listens sizes the
+  // frame to fit and answers {type: "ztark-tint:auto-height"}: no blank band
+  // under the tool, no scroll inside the frame. From then on the layout sizes
+  // from the width and the screen, not the frame's height (that would feed back).
+  var autoHost = false, sentH = 0; // var: fitEmbed first runs before this line
+  window.addEventListener("message", (e) => {
+    if (e.source === window.parent && e.data && e.data.type === "ztark-tint:auto-height" && !autoHost) { autoHost = true; fitEmbed(); }
+  });
+  function postEmbedHeight() {
+    if (window.parent === window) return;
+    const main = document.querySelector("main"), panel = document.querySelector(".panel");
+    const h = Math.ceil(panel.getBoundingClientRect().bottom - main.getBoundingClientRect().top + main.scrollTop +
+      parseFloat(getComputedStyle(main).paddingBottom));
+    if (!(h > 0) || Math.abs(h - sentH) < 2) return;
+    sentH = h;
+    window.parent.postMessage({ type: "ztark-tint:height", height: h }, "*");
+  }
   function fitEmbed() {
-    const root = document.documentElement, W = window.innerWidth, H = window.innerHeight;
+    const root = document.documentElement, W = window.innerWidth, H = autoHost ? Infinity : window.innerHeight;
     const stack = !(W >= 760 && H <= W * 1.1);
     root.classList.toggle("embed-stack", stack);
     // A frame taller than the screen (a brand page that fixes it at 1650px)
@@ -1336,20 +1360,24 @@
     const tallFrame = H > (screen.availHeight || screen.height || Infinity) * 0.95;
     const stage = $("stageFrame"), panel = document.querySelector(".panel");
     if (!stack) { root.style.removeProperty("--stage-h"); stage.classList.remove("pin"); return; }
-    root.style.setProperty("--cols", W < 700 ? 1 : W < 1100 ? 2 : 3);
+    root.style.setProperty("--cols", W < 700 ? 1 : W < 1400 ? 2 : 3);
     const main = document.querySelector("main"), cs = getComputedStyle(main);
     const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     const rest = panel.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom + pad;
     // with the controls on the render the stage carries more of the tool: let
     // it grow (a phone-width stage also holds the pills + paint rail)
     const compact = hudMode === "compact";
-    const minH = Math.round(compact ? Math.min(W * 0.84, H * 0.56) : Math.min(W * 0.6, H * 0.5));
+    let minH = Math.round(compact ? Math.min(W * 0.84, H * 0.56) : Math.min(W * 0.6, H * 0.5));
     // (a frame far taller than the tool — a brand page that fixes it at 1650px
     // — lets the car take the spare height, up to a square stage)
-    const maxH = Math.round(compact ? Math.min(W * 0.9, H * 0.56) : hudOn ? Math.min(W * (H > W * 1.6 ? 1.0 : 0.95), H * 0.64) : Math.min(W * 0.78, H * 0.6));
+    let maxH = Math.round(compact ? Math.min(W * 0.9, H * 0.56) : hudOn ? Math.min(W * (H > W * 1.6 ? 1.0 : 0.95), H * 0.64) : Math.min(W * 0.78, H * 0.6));
+    // ...but in a frame taller than the screen the car and its selector must
+    // still fit one browser window (Autobahn's 2026 page frames it 1178x1650)
+    if (tallFrame && !compact) { maxH = Math.min(maxH, Math.max(420, Math.round((screen.availHeight || H) - 150))); minH = Math.min(minH, maxH); }
     const h = Math.max(minH, Math.min(maxH, Math.floor(H - rest)));
     if (stage.offsetHeight !== h) root.style.setProperty("--stage-h", h + "px");
     stage.classList.toggle("pin", !tallFrame && rest + h > H + 1 && h <= H * 0.5);
+    requestAnimationFrame(postEmbedHeight);
   }
 
   // ---------- on-render controls (HUD) ----------
