@@ -570,6 +570,18 @@ html.embed.embed-stack .panel {
 html.embed.embed-stack .panel > .mode-switch,
 html.embed.embed-stack .panel > footer { grid-column: 1 / -1; }
 html.embed.embed-stack .mode-switch { position: static; box-shadow: none; margin: 0; }
+/* phone-width frames: tighter cards, so the whole tool fits a 1650px frame
+   and the brand page scrolls through it without a second scroll inside */
+@media (max-width: 560px) {
+  html.embed.embed-stack main { padding: 8px; }
+  html.embed.embed-stack .stage-tools { margin: 8px 0 10px; padding: 10px 12px; }
+  html.embed.embed-stack .panel { gap: 10px; }
+  html.embed.embed-stack .panel .card { padding: 14px 15px; }
+  html.embed.embed-stack .card h2 { margin-bottom: 10px; }
+  html.embed.embed-stack .law-hint { display: none; }
+  html.embed.embed-stack .card:has(.law-hint) #lawSelect { margin-bottom: 0; }
+  html.embed.embed-stack .panel footer { font-size: 10px; line-height: 1.45; padding: 0 2px 4px; }
+}
 
 /* ---------- on-render controls (HUD) ----------
    The controls you use while watching the car float on the render as glass

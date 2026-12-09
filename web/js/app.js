@@ -1284,7 +1284,7 @@
   function renderLaw() {
     const box = $("lawRows");
     if (!box) return;
-    if (!S.usState) { box.innerHTML = `<div class="law-note">Choose a state to check your selected shades against local tint law.</div>`; $("lawNote").textContent = ""; return; }
+    if (!S.usState) { box.innerHTML = `<div class="law-note law-hint">Choose a state to check your selected shades against local tint law.</div>`; $("lawNote").textContent = ""; return; }
     const st = window.TINT_LAWS.states[S.usState];
     const vltOf = (z) => S.shades[z] ? S.shades[z].vlt : 100;
     const rows = [
@@ -1330,6 +1330,10 @@
     const root = document.documentElement, W = window.innerWidth, H = window.innerHeight;
     const stack = !(W >= 760 && H <= W * 1.1);
     root.classList.toggle("embed-stack", stack);
+    // A frame taller than the screen (a brand page that fixes it at 1650px)
+    // is scrolled past the visitor by the host page, so pinning the car to the
+    // frame's top would only slide the cards up under it.
+    const tallFrame = H > (screen.availHeight || screen.height || Infinity) * 0.95;
     const stage = $("stageFrame"), panel = document.querySelector(".panel");
     if (!stack) { root.style.removeProperty("--stage-h"); stage.classList.remove("pin"); return; }
     root.style.setProperty("--cols", W < 700 ? 1 : W < 1100 ? 2 : 3);
@@ -1345,7 +1349,7 @@
     const maxH = Math.round(compact ? Math.min(W * 0.9, H * 0.56) : hudOn ? Math.min(W * (H > W * 1.6 ? 1.0 : 0.95), H * 0.64) : Math.min(W * 0.78, H * 0.6));
     const h = Math.max(minH, Math.min(maxH, Math.floor(H - rest)));
     if (stage.offsetHeight !== h) root.style.setProperty("--stage-h", h + "px");
-    stage.classList.toggle("pin", rest + h > H + 1 && h <= H * 0.5);
+    stage.classList.toggle("pin", !tallFrame && rest + h > H + 1 && h <= H * 0.5);
   }
 
   // ---------- on-render controls (HUD) ----------
