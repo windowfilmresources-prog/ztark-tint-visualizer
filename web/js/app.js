@@ -556,9 +556,11 @@
     const ppf = ppfOn();
     const txt = ppf ? "Hold: bare paint" : "Hold: factory glass";
     hold.innerHTML = '<svg class="hold-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z"/></svg>' +
-      `<span class="hold-txt">${txt}</span><span class="hold-short" aria-hidden="true">Before</span>`;
+      `<span class="hold-txt">${txt}</span><span class="hold-short">Before</span>`;
+    // name from content: "Hold: factory glass" in the panel, "… Before" on the car,
+    // so voice control's "tap Before" finds it (.hold-short is display:none off the car)
     hold.title = ppf ? "Press and hold to see the car without film" : "Press and hold to see factory glass";
-    hold.setAttribute("aria-label", txt);
+    hold.removeAttribute("aria-label");
   }
 
   function renderPPF() {
@@ -933,7 +935,7 @@
       const mini = z === "all"
         ? ""
         : `<span class="zone-mini">${shadeMini(S.shades[z])}</span>`;
-      return `<button class="zone-tab ${S.zoneMode === z ? "active" : ""}" aria-pressed="${S.zoneMode === z}" data-z="${z}" aria-label="${label}">
+      return `<button class="zone-tab ${S.zoneMode === z ? "active" : ""}" aria-pressed="${S.zoneMode === z}" data-z="${z}">
         <span class="zl-long">${label}</span><span class="zl-short" aria-hidden="true">${ZONE_SHORT[z] || label}</span>${mini}</button>`;
     }).join("");
     el.querySelectorAll("button").forEach((b) =>
@@ -1462,6 +1464,38 @@
     if (hudOn) hudDecor();
     else if (window.VIEWER3D && window.VIEWER3D.setViewShift) window.VIEWER3D.setViewShift(0, 0);
     fitShadeRow();
+    fitHudTop();
+  }
+  // the top-left pills (vehicles + Background) wrap before they reach the
+  // mode switch in the top-right — budget from its real width, which varies
+  // by brand type (Autobahn's tracked caps run ~320px, not the ~240 default)
+  function fitHudTop() {
+    const hud = $("hud"), mode = hud && hud.querySelector(".hud-mode");
+    if (!hud || !mode) return;
+    const w = mode.offsetWidth; // 0 while the switch is hidden (no PPF) or in the sheet
+    hud.style.setProperty("--hud-tl-max", "calc(100% - " + (w ? w + 36 : 36) + "px)");
+    fitHudSide();
+  }
+  // compact: the rail + Before column starts below any top pill that reaches
+  // over the right edge (the Background pill sits there once the row fits)
+  function fitHudSide() {
+    const hud = $("hud"), side = hud && hud.querySelector(".hud-side");
+    if (!side) return;
+    let top = 0;
+    if (hudMode === "compact") {
+      const sl = side.getBoundingClientRect().left, ht = hud.getBoundingClientRect().top;
+      hud.querySelectorAll(".hud-tl > *").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width && r.right > sl - 4) top = Math.max(top, r.bottom - ht + 6);
+      });
+    }
+    hud.style.setProperty("--hud-side-top", top ? top + "px" : "10px");
+  }
+  // pill widths change when the brand webfonts land (and fonts.ready can resolve
+  // before they even start loading): re-fit whenever the pill row or the switch resizes
+  if (window.ResizeObserver && $("hud")) {
+    const ro = new ResizeObserver(() => { if (hudOn) fitHudTop(); });
+    $("hud").querySelectorAll(".hud-tl, .hud-tl > *, .hud-mode").forEach((el) => ro.observe(el));
   }
   // keep the car clear of the controls: up for the dock, left for the side
   // column (and down a touch under the top pills on a compact stage)

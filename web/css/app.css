@@ -606,7 +606,7 @@ html.embed.embed-stack .mode-switch { position: static; box-shadow: none; margin
 }
 /* top-left: vehicle pills and, beside them, the studio picker */
 .hud-tl {
-  position: absolute; top: 12px; left: 12px; max-width: calc(100% - 300px);
+  position: absolute; top: 12px; left: 12px; max-width: var(--hud-tl-max, calc(100% - 300px)); /* app.js fitHudTop */
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 }
 .hud-tl > * { pointer-events: auto; }
@@ -614,9 +614,13 @@ html.embed.embed-stack .mode-switch { position: static; box-shadow: none; margin
 .hud-top:empty { display: none; }
 .hud-mode { position: absolute; top: 12px; right: 12px; }
 .hud-side {
-  position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 2;
-  display: flex; flex-direction: column; align-items: center;
+  /* full height, contents centred: the rail, and on a compact stage the Before
+     button stacked under it (app.js fitHudSide keeps it below the top pills) */
+  position: absolute; right: 12px; top: 0; bottom: 0; z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  justify-content: center; justify-content: safe center; /* safe: older Safari drops it, keeps plain center */
 }
+.hud-side > * { pointer-events: auto; }
 .hud-rail { display: flex; flex-direction: column; align-items: center; padding: 9px 7px; border-radius: 999px; }
 .hud-studio { position: relative; z-index: 3; }
 .hud-studio-btn {
@@ -646,7 +650,7 @@ html.embed.embed-stack .mode-switch { position: static; box-shadow: none; margin
 .hud-dock-row:empty { display: none; }
 /* compare (hold for factory glass / bare paint): a round button in the car's
    bottom-right corner, centred under the paint rail, out of the selector */
-.hud-hold { position: absolute; right: 9px; bottom: 24px; z-index: 2; }
+.hud-hold { position: absolute; right: -3px; bottom: 24px; } /* relative to .hud-side: the stage's bottom-right corner */
 .hud-hold:empty { display: none; }
 /* the dock / sheet shows what the current mode is about */
 body:not(.mode-ppf) [data-slot="cover"], body:not(.mode-ppf) [data-sheet="cover"],
@@ -687,7 +691,10 @@ body.mode-ppf [data-sheet="zones"], body.mode-ppf [data-sheet="shades"] { displa
   border-radius: 10px; border: 1px solid transparent; white-space: nowrap; min-width: 0;
 }
 .zone-tab .zl-short { display: none; }
-:is(#hud, #hudSheet) .zone-tab .zl-long { display: none; }
+/* visually hidden, still the tab's name for screen readers ("Front sides 15%") */
+:is(#hud, #hudSheet) .zone-tab .zl-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* "Windshield" is the one long short-label: give it the room "All" doesn't need */
+#hudSheet .zone-bar:has(> [data-z="windshield"]:nth-child(2)):has(> :nth-child(5):last-child) { grid-template-columns: .75fr 1.45fr 1fr 1fr 1fr; }
 :is(#hud, #hudSheet) .zone-tab .zl-short { display: inline; }
 #hud .zone-tab { min-width: 64px; }
 :is(#hud, #hudSheet) .zone-tab:hover { border-color: var(--hud-line, rgba(255, 255, 255, .25)); }
@@ -744,14 +751,15 @@ body.hud-compact .hud-studio-btn { height: 34px; padding: 0 10px 0 8px; gap: 7px
 body.hud-compact .hud-studio-menu { left: auto; right: 0; }
 body.hud-compact #hud #vehTabs .veh-btn { padding: 5px 10px; font-size: 11.5px; }
 body.hud-compact .hud-tl { gap: 6px; }
-body.hud-compact .hud-side { right: 10px; }
-body.hud-compact .hud-hold { right: 8px; bottom: 12px; }
+body.hud-compact .hud-side { right: 10px; top: var(--hud-side-top, 10px); bottom: 8px; }
+body.hud-compact .hud-hold { position: static; } /* under the rail: a short phone stage has no room for both in the corner */
 body.hud-compact #hud #holdCompare { width: 38px; height: 38px; }
 body.hud-compact #hud #holdCompare .hold-ico { width: 14px; height: 14px; }
 body.hud-compact .hud-rail { padding: 7px 5px; }
 body.hud-compact #hud #paints { gap: 6px; }
 body.hud-compact #hud .swatch { width: 20px; height: 20px; }
-body.hud-compact .stage .photo-credit { font-size: 9px; }
+/* bottom-left, clear of the rail + Before column (may wrap to two lines on a 320 phone) */
+body.hud-compact .stage .photo-credit { font-size: 9px; left: 10px; right: 56px; transform: none; text-align: left; white-space: normal; line-height: 1.25; }
 .hud-sheet[hidden] { display: none; }
 .hud-sheet {
   margin-top: 8px; padding: 10px; border-radius: var(--radius, 10px);

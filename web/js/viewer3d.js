@@ -1280,13 +1280,17 @@ function installPPF(m) {
       .replace("#include <color_fragment>", "#include <color_fragment>\nppfCover();\nif (ppfCol.a > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, ppfFilmColor(), ppfC);")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, ppfFin.x < 0.0 ? roughnessFactor : ppfFin.x, ppfC);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, ppfFin.y < 0.0 ? metalnessFactor : ppfFin.y, ppfC);")
-      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nif (ppfC2.y >= 0.0) material.specularColor *= mix(1.0, ppfC2.y, ppfC);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = mix(material.clearcoat, ppfFin.z, ppfC);\nmaterial.clearcoatRoughness = mix(material.clearcoatRoughness, max(ppfFin.w, 0.0525), ppfC);\n#endif")
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n" +
+        // a colour film hides the paint, finish included: rebuild the specular basis the
+        // films were tuned on (F0 0.04, F90 1) — solid/metallic paints zero theirs
+        "if (ppfCol.a > 0.5) { material.specularColor = mix(material.specularColor, mix(vec3(0.04), diffuseColor.rgb, metalnessFactor), ppfC); material.specularF90 = mix(material.specularF90, 1.0, ppfC); }\n" +
+        "if (ppfC2.y >= 0.0) material.specularColor *= mix(1.0, ppfC2.y, ppfC);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = mix(material.clearcoat, ppfFin.z, ppfC);\nmaterial.clearcoatRoughness = mix(material.clearcoatRoughness, max(ppfFin.w, 0.0525), ppfC);\n#endif")
       .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n{ float ppfFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.0);\n" +
         "float pk = clamp(ppfC * ppfHL * (mix(1.0, 2.6 * ppfFr, ppfC2.z) + ppfC2.w * ppfTexture(ppfPattern > 1.5 ? ppfPattern - 1.0 : 0.0)) + ppfE * ppfEdge, 0.0, 0.9);\n" +
         // mix in display (gamma) space: a linear-light mix swamps dark paint — 11% read as a repaint
         "if (pk > 0.0) gl_FragColor.rgb = pow(mix(pow(max(gl_FragColor.rgb, 0.0), vec3(0.4545)), pow(ppfAccent, vec3(0.4545)), pk), vec3(2.2)); }");
   };
-  m.customProgramCacheKey = () => "ppf-v6";
+  m.customProgramCacheKey = () => "ppf-v7";
   m.needsUpdate = true;
 }
 // Where the film edges fall on THIS car, measured from its geometry (world
